@@ -195,7 +195,7 @@ Used by `@RestControllerAdvice`, `DeviceKeyFilter`, `JsonAuthenticationEntryPoin
 - `Content-Type: application/json`.
 - Never include a stack trace, exception class, or SQL in any response. 500 uses a generic message.
 - Shared classes owned by **A** in `edu.netwatch.exception`:
-  ```java
+  ```text
   public record ErrorResponse(int status, String error, String message, String path, String timestamp) {}
 
   public final class ErrorWriter {
@@ -241,7 +241,7 @@ Used by `@RestControllerAdvice`, `DeviceKeyFilter`, `JsonAuthenticationEntryPoin
 
 Spring events are plain records in `edu.netwatch.service.event`, published by **A** from inside the transaction that performs the change (so rolled-back changes never produce an event):
 
-```java
+```text
 public record AlertRaisedEvent(String deviceId, String rule, Double value) {}       // rule = CPU_HIGH|MEMORY_HIGH|DEVICE_OFFLINE; value null for offline
 public record DeviceStatusEvent(String deviceId, String from, String to) {}        // status names
 public record CommandDoneEvent(String deviceId, long commandId, String status) {}   // status = SUCCESS|FAILED
@@ -251,7 +251,13 @@ public record CommandDoneEvent(String deviceId, long commandId, String status) {
 
 ```json
 { "type": "ALERT_RAISED",  "deviceId": "NODE-007", "rule": "CPU_HIGH", "value": 93.4 }
+```
+
+```json
 { "type": "DEVICE_STATUS", "deviceId": "NODE-012", "from": "ONLINE", "to": "OFFLINE" }
+```
+
+```json
 { "type": "COMMAND_DONE",  "deviceId": "NODE-003", "commandId": 41, "status": "SUCCESS" }
 ```
 
