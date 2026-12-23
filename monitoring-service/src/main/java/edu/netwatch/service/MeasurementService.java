@@ -2,100 +2,178 @@ package edu.netwatch.service;
 
 import edu.netwatch.config.NetWatchProperties;
 import edu.netwatch.dto.MeasurementBatchRequest;
+import edu.netwatch.dto.MeasurementHistoryItem;
 import edu.netwatch.dto.MeasurementRequest;
 import edu.netwatch.exception.ResourceNotFoundException;
-import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceStatus;
 import edu.netwatch.model.Measurement;
 import edu.netwatch.repository.DeviceRepository;
 import edu.netwatch.repository.MeasurementRepository;
-import edu.netwatch.service.event.DeviceStatusEvent;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class MeasurementService {
 
-    private final DeviceRepository deviceRepository;
+    private static final int DEFAULT_HISTORY_LIMIT = 100;
+
     private final MeasurementRepository measurementRepository;
+    private final DeviceRepository deviceRepository;
+    private final DevicePresenceService presenceService;
     private final AlertService alertService;
     private final NetWatchProperties properties;
-    private final ApplicationEventPublisher eventPublisher;
 
     public MeasurementService(
-            DeviceRepository deviceRepository,
             MeasurementRepository measurementRepository,
+            DeviceRepository deviceRepository,
+            DevicePresenceService presenceService,
             AlertService alertService,
-            NetWatchProperties properties,
-            ApplicationEventPublisher eventPublisher
+            NetWatchProperties properties
     ) {
-        this.deviceRepository = deviceRepository;
         this.measurementRepository = measurementRepository;
+        this.deviceRepository = deviceRepository;
+        this.presenceService = presenceService;
         this.alertService = alertService;
         this.properties = properties;
-        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
-    public Measurement recordSingle(String deviceId, MeasurementRequest request) {
-        Device device = findAndTouchDevice(deviceId, request.measuredAt());
-        Measurement saved = measurementRepository.save(toEntity(device.getId(), request));
-        alertService.evaluateMeasurement(saved);
-        return saved;
+    public int recordSingle(String deviceId, MeasurementRequest request) {
+        validateRequest(request);
+        presenceService.touch(deviceId);
+
+        Instant now = Instant.now();
+        Measurement entity = toEntity(deviceId, request, now);
+        Measurement saved = measurementRepository.save(entity);
+
+        alertService.evaluateMeasurement(
+                deviceId,
+                saved.getMeasuredAt(),
+                saved.getCpuPercent(),
+                saved.getMemoryPercent()
+        );
+        return 1;
     }
 
     @Transactional
     public int recordBatch(String deviceId, MeasurementBatchRequest request) {
-        int maxBatch = properties.maxBatchSize() > 0 ? properties.maxBatchSize() : 100;
-        if (request.measurements().size() > maxBatch) {
-            throw new IllegalArgumentException("Batch size exceeds maximum of " + maxBatch);
+        if (request == null || request.measurements() == null || request.measurements().isEmpty()) {
+            throw new IllegalArgumentException("measurements must not be empty");
+        }
+        int maxBatchSize = properties.maxBatchSize() > 0 ? properties.maxBatchSize() : 100;
+        if (request.measurements().size() > maxBatchSize) {
+            throw new IllegalArgumentException("Batch size exceeds maximum allowed: " + maxBatchSize);
         }
 
-        Instant latestTime = request.measurements().stream()
-                .map(MeasurementRequest::measuredAt)
-                .max(Instant::compareTo)
-                .orElse(Instant.now());
-
-        Device device = findAndTouchDevice(deviceId, latestTime);
-        List<Measurement> entities = request.measurements().stream()
-                .map(req -> toEntity(device.getId(), req))
-                .toList();
-
-        List<Measurement> saved = measurementRepository.saveAll(entities);
-        if (!saved.isEmpty()) {
-            alertService.evaluateMeasurement(saved.get(saved.size() - 1));
+        List<MeasurementRequest> items = request.measurements();
+        for (MeasurementRequest item : items) {
+            validateRequest(item);
         }
-        return saved.size();
-    }
 
-    private Device findAndTouchDevice(String deviceId, Instant measuredAt) {
-        Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+        presenceService.touch(deviceId);
 
-        DeviceStatus previous = device.getStatus();
-        if (device.getLastSeen() == null || measuredAt.isAfter(device.getLastSeen())) {
-            device.setLastSeen(measuredAt);
+        Instant now = Instant.now();
+        List<Measurement> entities = new ArrayList<>(items.size());
+        for (MeasurementRequest item : items) {
+            entities.add(toEntity(deviceId, item, now));
         }
-        if (previous != DeviceStatus.ONLINE) {
-            device.setStatus(DeviceStatus.ONLINE);
-            eventPublisher.publishEvent(
-                    new DeviceStatusEvent(deviceId, previous, DeviceStatus.ONLINE)
+
+        List<Measurement> savedList = measurementRepository.saveAll(entities);
+        for (Measurement saved : savedList) {
+            alertService.evaluateMeasurement(
+                    deviceId,
+                    saved.getMeasuredAt(),
+                    saved.getCpuPercent(),
+                    saved.getMemoryPercent()
             );
         }
-        return device;
+        return savedList.size();
     }
 
-    private Measurement toEntity(String deviceId, MeasurementRequest req) {
+    @Transactional(readOnly = true)
+    public List<MeasurementHistoryItem> getHistory(
+            String deviceId,
+            Instant from,
+            Instant to,
+            Integer limit
+    ) {
+        if (!deviceRepository.existsById(deviceId)) {
+            throw new ResourceNotFoundException("Device not found: " + deviceId);
+        }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("'from' must not be after 'to'");
+        }
+
+        int resolvedLimit = limit == null ? DEFAULT_HISTORY_LIMIT : limit;
+        if (resolvedLimit <= 0) {
+            throw new IllegalArgumentException("'limit' must be greater than 0");
+        }
+        int maxLimit = properties.maxHistoryLimit() > 0 ? properties.maxHistoryLimit() : 500;
+        int effectiveLimit = Math.min(resolvedLimit, maxLimit);
+        Pageable pageable = PageRequest.of(0, effectiveLimit);
+
+        List<Measurement> rows;
+        if (from != null && to != null) {
+            rows = measurementRepository.findByDeviceIdAndMeasuredAtBetweenOrderByMeasuredAtDescIdDesc(
+                    deviceId, from, to, pageable
+            );
+        } else if (from != null) {
+            rows = measurementRepository.findByDeviceIdAndMeasuredAtGreaterThanEqualOrderByMeasuredAtDescIdDesc(
+                    deviceId, from, pageable
+            );
+        } else if (to != null) {
+            rows = measurementRepository.findByDeviceIdAndMeasuredAtLessThanEqualOrderByMeasuredAtDescIdDesc(
+                    deviceId, to, pageable
+            );
+        } else {
+            rows = measurementRepository.findByDeviceIdOrderByMeasuredAtDescIdDesc(deviceId, pageable);
+        }
+
+        return rows.stream()
+                .map(m -> new MeasurementHistoryItem(
+                        m.getId(),
+                        m.getMeasuredAt(),
+                        m.getCpuPercent(),
+                        m.getMemoryPercent(),
+                        m.getBytesReceived(),
+                        m.getBytesSent()
+                ))
+                .toList();
+    }
+
+    private void validateRequest(MeasurementRequest request) {
+        if (request == null
+                || request.cpuPercent() == null
+                || request.memoryPercent() == null
+                || request.bytesReceived() == null
+                || request.bytesSent() == null) {
+            throw new IllegalArgumentException("Measurement fields must not be null");
+        }
+        double cpu = request.cpuPercent();
+        double mem = request.memoryPercent();
+        if (!Double.isFinite(cpu) || cpu < 0.0 || cpu > 100.0) {
+            throw new IllegalArgumentException("cpuPercent must be finite and between 0 and 100");
+        }
+        if (!Double.isFinite(mem) || mem < 0.0 || mem > 100.0) {
+            throw new IllegalArgumentException("memoryPercent must be finite and between 0 and 100");
+        }
+        if (request.bytesReceived() < 0 || request.bytesSent() < 0) {
+            throw new IllegalArgumentException("Byte counters must be non-negative");
+        }
+    }
+
+    private Measurement toEntity(String deviceId, MeasurementRequest request, Instant fallbackTime) {
         Measurement m = new Measurement();
         m.setDeviceId(deviceId);
-        m.setMeasuredAt(req.measuredAt());
-        m.setCpuPercent(req.cpuPercent());
-        m.setMemoryPercent(req.memoryPercent());
-        m.setBytesReceived(req.bytesReceived());
-        m.setBytesSent(req.bytesSent());
+        m.setMeasuredAt(request.measuredAt() != null ? request.measuredAt() : fallbackTime);
+        m.setCpuPercent(request.cpuPercent());
+        m.setMemoryPercent(request.memoryPercent());
+        m.setBytesReceived(request.bytesReceived());
+        m.setBytesSent(request.bytesSent());
         return m;
     }
 }

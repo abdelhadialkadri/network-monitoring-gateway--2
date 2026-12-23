@@ -7,23 +7,25 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Entity
 @Table(name = "device")
+@DynamicUpdate
 public class Device {
 
     @Id
-    @Column(length = 64, nullable = false)
+    @Column(length = 64)
     private String id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column(name = "api_key_hash", nullable = false, length = 128)
     private String apiKeyHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 32)
     private DeviceStatus status;
 
     @Column(name = "registered_at", nullable = false)
@@ -32,47 +34,97 @@ public class Device {
     @Column(name = "last_seen")
     private Instant lastSeen;
 
-    @Column(name = "command_id", nullable = false)
-    private long commandId = 0L;
+    @Column(name = "command_id")
+    private Long commandId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "command_type", length = 32)
     private CommandType commandType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "command_status", length = 20)
+    @Column(name = "command_status", length = 32)
     private CommandStatus commandStatus;
 
     @Column(name = "command_created_at")
     private Instant commandCreatedAt;
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
+    public String getId() {
+        return id;
+    }
 
-    public String getName() { return name; }
-    public void setName(String name) { this.name = name; }
+    public void setId(String id) {
+        this.id = id;
+    }
 
-    public String getApiKeyHash() { return apiKeyHash; }
-    public void setApiKeyHash(String apiKeyHash) { this.apiKeyHash = apiKeyHash; }
+    public String getName() {
+        return name;
+    }
 
-    public DeviceStatus getStatus() { return status; }
-    public void setStatus(DeviceStatus status) { this.status = status; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public Instant getRegisteredAt() { return registeredAt; }
-    public void setRegisteredAt(Instant registeredAt) { this.registeredAt = registeredAt; }
+    public String getApiKeyHash() {
+        return apiKeyHash;
+    }
 
-    public Instant getLastSeen() { return lastSeen; }
-    public void setLastSeen(Instant lastSeen) { this.lastSeen = lastSeen; }
+    public void setApiKeyHash(String apiKeyHash) {
+        this.apiKeyHash = apiKeyHash;
+    }
 
-    public long getCommandId() { return commandId; }
-    public void setCommandId(long commandId) { this.commandId = commandId; }
+    public DeviceStatus getStatus() {
+        return status;
+    }
 
-    public CommandType getCommandType() { return commandType; }
-    public void setCommandType(CommandType commandType) { this.commandType = commandType; }
+    public void setStatus(DeviceStatus status) {
+        this.status = status;
+    }
 
-    public CommandStatus getCommandStatus() { return commandStatus; }
-    public void setCommandStatus(CommandStatus commandStatus) { this.commandStatus = commandStatus; }
+    public Instant getRegisteredAt() {
+        return registeredAt;
+    }
 
-    public Instant getCommandCreatedAt() { return commandCreatedAt; }
-    public void setCommandCreatedAt(Instant commandCreatedAt) { this.commandCreatedAt = commandCreatedAt; }
+    public void setRegisteredAt(Instant registeredAt) {
+        this.registeredAt = registeredAt;
+    }
+
+    public Instant getLastSeen() {
+        return lastSeen;
+    }
+
+    public void setLastSeen(Instant lastSeen) {
+        this.lastSeen = lastSeen;
+    }
+
+    public Long getCommandId() {
+        return commandId;
+    }
+
+    public void setCommandId(Long commandId) {
+        this.commandId = commandId;
+    }
+
+    public CommandType getCommandType() {
+        return commandType;
+    }
+
+    public void setCommandType(CommandType commandType) {
+        this.commandType = commandType;
+    }
+
+    public CommandStatus getCommandStatus() {
+        return commandStatus;
+    }
+
+    public void setCommandStatus(CommandStatus commandStatus) {
+        this.commandStatus = commandStatus;
+    }
+
+    public Instant getCommandCreatedAt() {
+        return commandCreatedAt;
+    }
+
+    public void setCommandCreatedAt(Instant commandCreatedAt) {
+        this.commandCreatedAt = commandCreatedAt;
+    }
 }

@@ -24,49 +24,87 @@ public class Alert {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
-    private AlertRuleType rule;
-    @Column(name = "alert_value")
-    private Double value;
+    private AlertRule rule;
 
+    @Column(name = "\"value\"")
+    private Double value;
     @Column(name = "raised_at", nullable = false)
     private Instant raisedAt;
 
     @Column(nullable = false)
-    private boolean acknowledged = false;
+    private boolean acknowledged;
 
-    @Column(name = "acknowledged_by", length = 64)
+    @Column(name = "acknowledged_by", length = 100)
     private String acknowledgedBy;
 
     @Column(name = "acknowledged_at")
     private Instant acknowledgedAt;
 
     @Version
-    private Long version;
+    @Column(nullable = false)
+    private long version;
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public Long getId() {
+        return id;
+    }
 
-    public String getDeviceId() { return deviceId; }
-    public void setDeviceId(String deviceId) { this.deviceId = deviceId; }
+    public String getDeviceId() {
+        return deviceId;
+    }
 
-    public AlertRuleType getRule() { return rule; }
-    public void setRule(AlertRuleType rule) { this.rule = rule; }
+    public void setDeviceId(String deviceId) {
+        this.deviceId = deviceId;
+    }
 
-    public Double getValue() { return value; }
-    public void setValue(Double value) { this.value = value; }
+    public AlertRule getRule() {
+        return rule;
+    }
 
-    public Instant getRaisedAt() { return raisedAt; }
-    public void setRaisedAt(Instant raisedAt) { this.raisedAt = raisedAt; }
+    public void setRule(AlertRule rule) {
+        this.rule = rule;
+    }
 
-    public boolean isAcknowledged() { return acknowledged; }
-    public void setAcknowledged(boolean acknowledged) { this.acknowledged = acknowledged; }
+    public Double getValue() {
+        return value;
+    }
 
-    public String getAcknowledgedBy() { return acknowledgedBy; }
-    public void setAcknowledgedBy(String acknowledgedBy) { this.acknowledgedBy = acknowledgedBy; }
+    public void setValue(Double value) {
+        this.value = value;
+    }
 
-    public Instant getAcknowledgedAt() { return acknowledgedAt; }
-    public void setAcknowledgedAt(Instant acknowledgedAt) { this.acknowledgedAt = acknowledgedAt; }
+    public Instant getRaisedAt() {
+        return raisedAt;
+    }
 
-    public Long getVersion() { return version; }
-    public void setVersion(Long version) { this.version = version; }
+    public void setRaisedAt(Instant raisedAt) {
+        this.raisedAt = raisedAt;
+    }
+
+    public boolean isAcknowledged() {
+        return acknowledged;
+    }
+
+    public void setAcknowledged(boolean acknowledged) {
+        this.acknowledged = acknowledged;
+    }
+
+    public String getAcknowledgedBy() {
+        return acknowledgedBy;
+    }
+
+    public void setAcknowledgedBy(String acknowledgedBy) {
+        this.acknowledgedBy = acknowledgedBy;
+    }
+
+    public Instant getAcknowledgedAt() {
+        return acknowledgedAt;
+    }
+
+    public void setAcknowledgedAt(Instant acknowledgedAt) {
+        this.acknowledgedAt = acknowledgedAt;
+    }
+
+    public long getVersion() {
+        return version;
+    }
 }

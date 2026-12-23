@@ -1,7 +1,6 @@
 package edu.netwatch.service;
 
 import edu.netwatch.config.NetWatchProperties;
-import edu.netwatch.model.Device;
 import edu.netwatch.model.DeviceStatus;
 import edu.netwatch.repository.DeviceRepository;
 import edu.netwatch.service.event.DeviceStatusEvent;
@@ -33,25 +32,30 @@ public class HeartbeatService {
         this.eventPublisher = eventPublisher;
     }
 
-    @Scheduled(fixedDelayString = "${netwatch.heartbeat-check-ms:15000}")
+    @Scheduled(fixedDelayString = "${netwatch.heartbeat-check-interval}")
     @Transactional
     public void checkTimeouts() {
-        Duration timeout = properties.heartbeatTimeout() != null && !properties.heartbeatTimeout().isZero()
-                ? properties.heartbeatTimeout()
-                : Duration.ofSeconds(45);
+        Duration timeout = properties.heartbeatTimeout();
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            return;
+        }
+
         Instant cutoff = Instant.now().minus(timeout);
+        List<String> timedOutIds = deviceRepository.findTimedOutDeviceIds(DeviceStatus.ONLINE, cutoff);
 
-        List<Device> timedOutDevices = deviceRepository.findTimedOutDevices(
-                DeviceStatus.ONLINE,
-                cutoff
-        );
-
-        for (Device device : timedOutDevices) {
-            device.setStatus(DeviceStatus.OFFLINE);
-            eventPublisher.publishEvent(
-                    new DeviceStatusEvent(device.getId(), DeviceStatus.ONLINE, DeviceStatus.OFFLINE)
+        for (String deviceId : timedOutIds) {
+            int updated = deviceRepository.markOfflineAtomic(
+                    deviceId,
+                    DeviceStatus.ONLINE,
+                    DeviceStatus.OFFLINE,
+                    cutoff
             );
-            alertService.raiseOfflineAlert(device.getId());
+            if (updated == 1) {
+                eventPublisher.publishEvent(
+                        new DeviceStatusEvent(deviceId, DeviceStatus.ONLINE.name(), DeviceStatus.OFFLINE.name())
+                );
+                alertService.raiseOfflineAlert(deviceId);
+            }
         }
     }
 }

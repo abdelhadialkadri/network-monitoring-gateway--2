@@ -1,14 +1,17 @@
 package edu.netwatch.service;
 
+import edu.netwatch.dto.AlertResponse;
+import edu.netwatch.exception.ConflictException;
 import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Alert;
-import edu.netwatch.model.AlertRuleType;
-import edu.netwatch.model.Measurement;
+import edu.netwatch.model.AlertRule;
 import edu.netwatch.repository.AlertRepository;
 import edu.netwatch.service.event.AlertRaisedEvent;
+import jakarta.persistence.OptimisticLockException;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,47 +33,74 @@ public class AlertService {
     }
 
     @Transactional
-    public void evaluateMeasurement(Measurement measurement) {
-        for (AlertRules.TriggeredRule rule : alertRules.evaluate(measurement)) {
-            raiseIfNotActive(measurement.getDeviceId(), rule.rule(), rule.value());
+    public void evaluateMeasurement(
+            String deviceId,
+            Instant measuredAt,
+            double cpuPercent,
+            double memoryPercent
+    ) {
+        Instant raisedAt = measuredAt != null ? measuredAt : Instant.now();
+        for (AlertRules.TriggeredRule triggered : alertRules.evaluate(cpuPercent, memoryPercent)) {
+            createAndPublish(deviceId, triggered.rule(), triggered.value(), raisedAt);
         }
     }
 
     @Transactional
     public void raiseOfflineAlert(String deviceId) {
-        raiseIfNotActive(deviceId, AlertRuleType.DEVICE_OFFLINE, null);
+        createAndPublish(deviceId, AlertRule.DEVICE_OFFLINE, null, Instant.now());
     }
 
     @Transactional(readOnly = true)
-    public List<Alert> getUnacknowledgedAlerts() {
-        return alertRepository.findByAcknowledgedFalseOrderByRaisedAtDesc();
+    public List<AlertResponse> listAlerts(boolean openOnly) {
+        List<Alert> alerts = openOnly
+                ? alertRepository.findByAcknowledgedFalseOrderByRaisedAtDesc()
+                : alertRepository.findAllByOrderByRaisedAtDesc();
+        return alerts.stream().map(this::toResponse).toList();
     }
 
     @Transactional
-    public Alert acknowledge(Long alertId, String acknowledgedBy) {
+    public AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
         Alert alert = alertRepository.findById(alertId)
                 .orElseThrow(() -> new ResourceNotFoundException("Alert not found: " + alertId));
 
-        if (!alert.isAcknowledged()) {
-            alert.setAcknowledged(true);
-            alert.setAcknowledgedBy(acknowledgedBy);
-            alert.setAcknowledgedAt(Instant.now());
+        if (alert.isAcknowledged()) {
+            throw new ConflictException("Alert already acknowledged: " + alertId);
         }
-        return alertRepository.save(alert);
+
+        alert.setAcknowledged(true);
+        alert.setAcknowledgedBy(acknowledgedBy);
+        alert.setAcknowledgedAt(Instant.now());
+
+        try {
+            Alert saved = alertRepository.saveAndFlush(alert);
+            return toResponse(saved);
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
+            throw new ConflictException("Alert was modified concurrently; please retry");
+        }
     }
 
-    private void raiseIfNotActive(String deviceId, AlertRuleType rule, Double value) {
-        if (alertRepository.existsByDeviceIdAndRuleAndAcknowledgedFalse(deviceId, rule)) {
-            return;
-        }
+    private void createAndPublish(String deviceId, AlertRule rule, Double value, Instant raisedAt) {
         Alert alert = new Alert();
         alert.setDeviceId(deviceId);
         alert.setRule(rule);
         alert.setValue(value);
-        alert.setRaisedAt(Instant.now());
+        alert.setRaisedAt(raisedAt);
         alert.setAcknowledged(false);
 
-        alertRepository.save(alert);
-        eventPublisher.publishEvent(new AlertRaisedEvent(deviceId, rule, value));
+        Alert saved = alertRepository.saveAndFlush(alert);
+        eventPublisher.publishEvent(new AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
+    }
+
+    private AlertResponse toResponse(Alert alert) {
+        return new AlertResponse(
+                alert.getId(),
+                alert.getDeviceId(),
+                alert.getRule().name(),
+                alert.getValue(),
+                alert.getRaisedAt(),
+                alert.isAcknowledged(),
+                alert.getAcknowledgedBy(),
+                alert.getAcknowledgedAt()
+        );
     }
 }

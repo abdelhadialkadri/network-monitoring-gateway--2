@@ -1,6 +1,7 @@
 package edu.netwatch.repository;
 
 import edu.netwatch.model.CommandStatus;
+import edu.netwatch.model.CommandType;
 import edu.netwatch.model.Device;
 import edu.netwatch.model.DeviceStatus;
 import java.time.Instant;
@@ -12,57 +13,85 @@ import org.springframework.data.repository.query.Param;
 
 public interface DeviceRepository extends JpaRepository<Device, String> {
 
-    List<Device> findByStatus(DeviceStatus status);
+    List<Device> findAllByOrderByRegisteredAtDescIdDesc();
+
+    List<Device> findByStatusOrderByRegisteredAtDescIdDesc(DeviceStatus status);
 
     long countByStatus(DeviceStatus status);
 
     long countByCommandStatus(CommandStatus commandStatus);
 
-    @Query("SELECT d FROM Device d WHERE d.status = :status AND d.lastSeen < :cutoff")
-    List<Device> findTimedOutDevices(
+    @Query("""
+            SELECT d.id FROM Device d
+            WHERE d.status = :status
+              AND d.lastSeen IS NOT NULL
+              AND d.lastSeen < :cutoff
+            """)
+    List<String> findTimedOutDeviceIds(
             @Param("status") DeviceStatus status,
             @Param("cutoff") Instant cutoff
     );
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE Device d
-           SET d.commandId = d.commandId + 1,
-               d.commandType = :type,
-               d.commandStatus = edu.netwatch.model.CommandStatus.PENDING,
-               d.commandCreatedAt = :createdAt
-         WHERE d.id = :id
-           AND (d.commandStatus IS NULL OR d.commandStatus IN (
-               edu.netwatch.model.CommandStatus.DONE,
-               edu.netwatch.model.CommandStatus.FAILED
-           ))
-        """)
-    int enqueueCommandAtomic(
-            @Param("id") String id,
-            @Param("type") edu.netwatch.model.CommandType type,
-            @Param("createdAt") Instant createdAt
+            UPDATE Device d
+               SET d.status = :offlineStatus
+             WHERE d.id = :deviceId
+               AND d.status = :onlineStatus
+               AND d.lastSeen IS NOT NULL
+               AND d.lastSeen < :cutoff
+            """)
+    int markOfflineAtomic(
+            @Param("deviceId") String deviceId,
+            @Param("onlineStatus") DeviceStatus onlineStatus,
+            @Param("offlineStatus") DeviceStatus offlineStatus,
+            @Param("cutoff") Instant cutoff
     );
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE Device d
-           SET d.commandStatus = edu.netwatch.model.CommandStatus.SENT
-         WHERE d.id = :id
-           AND d.commandStatus = edu.netwatch.model.CommandStatus.PENDING
-        """)
-    int markCommandSentAtomic(@Param("id") String id);
+            UPDATE Device d
+               SET d.commandId = COALESCE(d.commandId, 0) + 1,
+                   d.commandType = :commandType,
+                   d.commandStatus = :pendingStatus,
+                   d.commandCreatedAt = :now
+             WHERE d.id = :deviceId
+               AND (d.commandStatus IS NULL OR d.commandStatus IN (:doneStatus, :failedStatus))
+            """)
+    int enqueueCommandAtomic(
+            @Param("deviceId") String deviceId,
+            @Param("commandType") CommandType commandType,
+            @Param("pendingStatus") CommandStatus pendingStatus,
+            @Param("doneStatus") CommandStatus doneStatus,
+            @Param("failedStatus") CommandStatus failedStatus,
+            @Param("now") Instant now
+    );
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE Device d
-           SET d.commandStatus = :resultStatus
-         WHERE d.id = :id
-           AND d.commandId = :commandId
-           AND d.commandStatus = edu.netwatch.model.CommandStatus.SENT
-        """)
-    int reportCommandResultAtomic(
-            @Param("id") String id,
+            UPDATE Device d
+               SET d.commandStatus = :sentStatus
+             WHERE d.id = :deviceId
+               AND d.commandStatus = :pendingStatus
+            """)
+    int claimNextCommandAtomic(
+            @Param("deviceId") String deviceId,
+            @Param("pendingStatus") CommandStatus pendingStatus,
+            @Param("sentStatus") CommandStatus sentStatus
+    );
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE Device d
+               SET d.commandStatus = :resultStatus
+             WHERE d.id = :deviceId
+               AND d.commandId = :commandId
+               AND d.commandStatus = :sentStatus
+            """)
+    int completeCommandAtomic(
+            @Param("deviceId") String deviceId,
             @Param("commandId") long commandId,
+            @Param("sentStatus") CommandStatus sentStatus,
             @Param("resultStatus") CommandStatus resultStatus
     );
 }
