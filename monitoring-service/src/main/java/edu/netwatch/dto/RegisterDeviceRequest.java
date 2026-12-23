@@ -1,0 +1,8 @@
+package edu.netwatch.dto;
+
+import jakarta.validation.constraints.NotBlank;
+
+public record RegisterDeviceRequest(
+        @NotBlank String deviceId,
+        @NotBlank String name
+) {}
