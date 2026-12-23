@@ -13,3 +13,9 @@ data/
 
 # Never commit private keys / certificates
 nginx/certs/*.key
+
+# nginx runtime output (directories are kept via .gitkeep)
+nginx/logs/*.log
+nginx/logs/*.pid
+nginx/temp/*
+!nginx/temp/.gitkeep
