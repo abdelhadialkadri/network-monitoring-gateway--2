@@ -2,9 +2,287 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NetWatch Live</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        }
+        body {
+            margin: 0;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        main {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 24px 16px 48px;
+        }
+        h1 {
+            margin: 0 0 4px;
+            font-size: 1.6rem;
+        }
+        .subtitle {
+            margin: 0 0 20px;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+        .panel {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: end;
+        }
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+        }
+        input {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            color: #f8fafc;
+            padding: 8px 10px;
+            min-width: 180px;
+        }
+        button {
+            background: #2563eb;
+            border: 0;
+            border-radius: 6px;
+            color: #fff;
+            cursor: pointer;
+            padding: 9px 16px;
+            font-weight: 600;
+        }
+        button:disabled {
+            cursor: default;
+            opacity: 0.6;
+        }
+        #status {
+            margin: 12px 0 0;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            word-break: break-word;
+        }
+        #status.error {
+            color: #fca5a5;
+        }
+        #status.connected {
+            color: #86efac;
+        }
+        #event-count {
+            color: #94a3b8;
+            font-weight: 400;
+            font-size: 0.9rem;
+        }
+        #events {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        #events li {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-left: 4px solid #38bdf8;
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        #events li .time {
+            color: #94a3b8;
+            display: block;
+            font-family: system-ui, sans-serif;
+            font-size: 0.75rem;
+            margin-bottom: 4px;
+        }
+        #events .empty {
+            border-left-color: #475569;
+            color: #94a3b8;
+            font-family: system-ui, sans-serif;
+        }
+    </style>
 </head>
 <body>
-    <!-- Live event page: to be implemented -->
+<main>
+    <h1>NetWatch Live</h1>
+    <p class="subtitle">Log in as an operator or admin to watch live device, alert and command events.</p>
+
+    <section class="panel">
+        <form id="login-form" autocomplete="off">
+            <label>
+                Username
+                <input id="username" name="username" type="text" placeholder="operator or admin" required>
+            </label>
+            <label>
+                Password
+                <input id="password" name="password" type="password" placeholder="password" required>
+            </label>
+            <button id="login-button" type="submit">Log in &amp; connect</button>
+        </form>
+        <p id="status">Not connected.</p>
+    </section>
+
+    <section class="panel">
+        <h2>Events <span id="event-count">(0)</span></h2>
+        <ul id="events">
+            <li class="empty">No events yet. New events appear here as they happen.</li>
+        </ul>
+    </section>
+</main>
+
+<script>
+    (function () {
+        "use strict";
+
+        var form = document.getElementById("login-form");
+        var usernameInput = document.getElementById("username");
+        var passwordInput = document.getElementById("password");
+        var loginButton = document.getElementById("login-button");
+        var statusEl = document.getElementById("status");
+        var eventsEl = document.getElementById("events");
+        var countEl = document.getElementById("event-count");
+
+        var socket = null;
+        var eventCount = 0;
+
+        function setStatus(message, kind) {
+            statusEl.textContent = message;
+            statusEl.className = kind || "";
+        }
+
+        function appendEvent(payload) {
+            if (eventCount === 0) {
+                eventsEl.textContent = "";
+            }
+            eventCount += 1;
+            countEl.textContent = "(" + eventCount + ")";
+
+            var item = document.createElement("li");
+            var time = document.createElement("span");
+            time.className = "time";
+            time.textContent = new Date().toLocaleTimeString();
+            item.appendChild(time);
+
+            var text = typeof payload === "string" ? payload : JSON.stringify(payload);
+            item.appendChild(document.createTextNode(text));
+            eventsEl.insertBefore(item, eventsEl.firstChild);
+        }
+
+        function closeSocket() {
+            if (socket !== null) {
+                var old = socket;
+                socket = null;
+                old.onclose = null;
+                old.onmessage = null;
+                old.onerror = null;
+                try {
+                    old.close();
+                } catch (ignored) {
+                    // Already closed.
+                }
+            }
+        }
+
+        function connect(token, role) {
+            closeSocket();
+            var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
+            var url = scheme + window.location.host + "/ws/events?token=" + encodeURIComponent(token);
+            var ws = new WebSocket(url);
+            socket = ws;
+            setStatus("Connecting to " + scheme + window.location.host + "/ws/events ...", "");
+
+            ws.onopen = function () {
+                setStatus("Connected as " + role + " (" + usernameInput.value.trim() + ").", "connected");
+            };
+            ws.onmessage = function (event) {
+                var payload = event.data;
+                try {
+                    payload = JSON.parse(event.data);
+                } catch (ignored) {
+                    // Show non-JSON frames as text rather than dropping them.
+                }
+                appendEvent(payload);
+            };
+            ws.onerror = function () {
+                if (socket === ws) {
+                    setStatus("WebSocket error. Check the token, or that nginx and the service are running.", "error");
+                }
+            };
+            ws.onclose = function (event) {
+                if (socket === ws) {
+                    socket = null;
+                    setStatus("Disconnected (code " + event.code + "). Log in again to reconnect.", "error");
+                }
+            };
+        }
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var username = usernameInput.value.trim();
+            var password = passwordInput.value;
+            if (!username || !password) {
+                setStatus("Enter both username and password.", "error");
+                return;
+            }
+
+            closeSocket();
+            loginButton.disabled = true;
+            setStatus("Logging in ...", "");
+
+            fetch("/api/auth/login", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username: username, password: password})
+            })
+                .then(function (response) {
+                    return response.text().then(function (text) {
+                        var body = null;
+                        try {
+                            body = text ? JSON.parse(text) : null;
+                        } catch (ignored) {
+                            body = null;
+                        }
+                        if (!response.ok) {
+                            var message = body && body.message ? body.message : ("Login failed (HTTP " + response.status + ")");
+                            throw new Error(message);
+                        }
+                        return body;
+                    });
+                })
+                .then(function (body) {
+                    if (!body || !body.token) {
+                        throw new Error("Login response did not include a token");
+                    }
+                    passwordInput.value = "";
+                    connect(body.token, body.role || "OPERATOR");
+                })
+                .catch(function (error) {
+                    setStatus(error && error.message ? error.message : "Login failed", "error");
+                })
+                .finally(function () {
+                    loginButton.disabled = false;
+                });
+        });
+
+        window.addEventListener("beforeunload", closeSocket);
+    })();
+</script>
 </body>
 </html>
