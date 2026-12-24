@@ -1,2 +1,43 @@
 # NetWatch monitoring service configuration.
 # Fill in per the spec (section 4) when we start implementing.
+server:
+  port: 8081
+  address: 127.0.0.1
+  forward-headers-strategy: framework
+  tomcat:
+    threads:
+      max: 200
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/netwatch;AUTO_SERVER=TRUE;LOCK_TIMEOUT=10000
+    username: sa
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+
+netwatch:
+  heartbeat-timeout: 15s
+  heartbeat-check-interval: 5s
+  cpu-threshold: 90
+  memory-threshold: 90
+  slow-ms: 200
+  max-batch-size: 100
+  max-history-limit: 1000
+  jwt:
+    secret: change-me-at-least-32-bytes-long-secret
+    expires-in: 1h
+  users:
+    - username: operator
+      password: "{noop}operator123"
+      role: OPERATOR
+    - username: admin
+      password: "{noop}admin123"
+      role: ADMIN

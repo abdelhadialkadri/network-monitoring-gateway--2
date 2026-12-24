@@ -124,3 +124,18 @@ end-to-end encryption. In those cases the nginx ↔ instance leg would also need
 protected private network / mutual TLS). For the Wireshark proof, the client → nginx capture shows
 encrypted TLS records while the loopback capture shows the decrypted HTTP request/response on the
 plain HTTP leg.
+
+## Monitoring Service
+
+Spring Boot 3.5.16 service on Java 21 implementing the shared contract in `CONTRACT.md` without modifying shared gateway/security layers owned by Student B.
+
+### Persistence & Concurrency
+- **Tables**: `devices`, `measurements`, and `alerts` managed via JPA/Hibernate.
+- **Indexing**: Composite index on `measurements` (`device_id`, `measured_at`, `id`) for deterministic history queries and latest-measurement lookups.
+- **Optimistic Locking**: `@Version` on entities plus `saveAndFlush` conflict mapping (`409 Conflict`) on concurrent acknowledgements.
+- **Atomic State Transitions**: Repository `@Modifying` queries for command lifecycle (`PENDING -> SENT -> DONE/FAILED`) and heartbeat timeout transitions (`ONLINE -> OFFLINE`), preventing duplicate claims or duplicate offline alerts.
+
+### Alerting & Heartbeat Rules
+- **Thresholds**: Strict `>` comparison against configured CPU/memory thresholds (no deduplication; every violating measurement raises an alert).
+- **Timeout**: Scheduled heartbeat check marks only stale `ONLINE` devices `OFFLINE` and raises `DEVICE_OFFLINE` once per transition.
+- **Errors**: Consistent JSON error responses with ISO-8601 `timestamp` and no stack traces.
