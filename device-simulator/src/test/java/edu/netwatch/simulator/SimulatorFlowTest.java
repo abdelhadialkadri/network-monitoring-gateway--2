@@ -57,6 +57,12 @@ class SimulatorFlowTest {
         try {
             assertTrue(counters.resultLatch().await(5, TimeUnit.SECONDS),
                     "device should poll, execute the command and report the result");
+            // The first metric and the first poll are independently jittered within the same
+            // interval, so the command can finish just before the first measurement is due.
+            long metricDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (counters.measurements().get() == 0 && System.nanoTime() < metricDeadline) {
+                Thread.sleep(10);
+            }
         } finally {
             running.set(false);
             thread.join(3000);

@@ -14,9 +14,12 @@ import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -31,11 +34,26 @@ public final class ApiClient {
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final int MAX_LOGGED_ERRORS = 10;
+    /**
+     * All devices start together, but the shared HttpClient performs connection setup through one
+     * selector. Letting 200 virtual threads ask for a first TLS connection at once queues ~200
+     * handshakes and can exceed the 5 s request timeout before the request is even written.
+     * Registrations are admitted in a small wave, and every request (measurements, heartbeats,
+     * command polls, disconnects) shares a bounded number of in-flight slots so the keep-alive
+     * pool warms up gradually instead of opening dozens of TLS connections at once. The limit is
+     * far above the steady-state concurrency needed for 200 devices at one sample/second; it does
+     * not drop requests or retry them.
+     */
+    private static final int REGISTRATION_CONCURRENCY = 8;
+    private static final int MAX_IN_FLIGHT_REQUESTS = 24;
+    private static final DateTimeFormatter ERROR_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final HttpClient http;
     private final String baseUrl;
     private final RunStats stats;
     private final AtomicInteger loggedErrors = new AtomicInteger();
+    private final Semaphore registrationPermits = new Semaphore(REGISTRATION_CONCURRENCY);
+    private final Semaphore requestPermits = new Semaphore(MAX_IN_FLIGHT_REQUESTS);
 
     public ApiClient(String baseUrl, RunStats stats) {
         this.baseUrl = stripTrailingSlash(baseUrl);
@@ -84,7 +102,20 @@ public final class ApiClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("deviceId", deviceId);
         body.put("name", name);
-        Response response = request(HttpMethod.POST, "/api/device/register", Json.write(body), null, 201);
+        Response response;
+        try {
+            registrationPermits.acquire();
+            try {
+                response = request(HttpMethod.POST, "/api/device/register", Json.write(body), null, 201);
+            } finally {
+                registrationPermits.release();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            stats.record(0L, false);
+            logError("POST /api/device/register interrupted while waiting to start");
+            return null;
+        }
         if (!response.ok()) {
             return null;
         }
@@ -153,40 +184,52 @@ public final class ApiClient {
 
     private Response request(HttpMethod method, String path, String jsonBody, String apiKey, int... expectedStatuses) {
         long start = System.nanoTime();
-        HttpResponse<String> response;
         try {
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
-                    .timeout(REQUEST_TIMEOUT)
-                    .header("Accept", "application/json");
-            if (apiKey != null) {
-                builder.header("X-Device-Key", apiKey);
-            }
-            if (jsonBody != null) {
-                builder.header("Content-Type", "application/json");
-                builder.method(method.name(), HttpRequest.BodyPublishers.ofString(jsonBody));
-            } else {
-                builder.method(method.name(), HttpRequest.BodyPublishers.noBody());
-            }
-            response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            requestPermits.acquire();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             stats.record(System.nanoTime() - start, false);
-            logError(method + " " + path + " interrupted");
-            return new Response(-1, "", false);
-        } catch (IOException | RuntimeException e) {
-            stats.record(System.nanoTime() - start, false);
-            logError(method + " " + path + " failed: " + e.getClass().getSimpleName()
-                    + (e.getMessage() == null ? "" : ": " + e.getMessage()));
+            logError(method + " " + path + " interrupted while waiting for a request slot");
             return new Response(-1, "", false);
         }
+        try {
+            HttpResponse<String> response;
+            try {
+                HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path))
+                        .timeout(REQUEST_TIMEOUT)
+                        .header("Accept", "application/json");
+                if (apiKey != null) {
+                    builder.header("X-Device-Key", apiKey);
+                }
+                if (jsonBody != null) {
+                    builder.header("Content-Type", "application/json");
+                    builder.method(method.name(), HttpRequest.BodyPublishers.ofString(jsonBody));
+                } else {
+                    builder.method(method.name(), HttpRequest.BodyPublishers.noBody());
+                }
+                response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                stats.record(System.nanoTime() - start, false);
+                logError(method + " " + path + " interrupted");
+                return new Response(-1, "", false);
+            } catch (IOException | RuntimeException e) {
+                stats.record(System.nanoTime() - start, false);
+                logError(method + " " + path + " failed: " + e.getClass().getSimpleName()
+                        + (e.getMessage() == null ? "" : ": " + e.getMessage()));
+                return new Response(-1, "", false);
+            }
 
-        long latency = System.nanoTime() - start;
-        boolean ok = isExpected(response.statusCode(), expectedStatuses);
-        stats.record(latency, ok);
-        if (!ok) {
-            logError(method + " " + path + " -> HTTP " + response.statusCode() + " body=" + abbreviate(response.body()));
+            long latency = System.nanoTime() - start;
+            boolean ok = isExpected(response.statusCode(), expectedStatuses);
+            stats.record(latency, ok);
+            if (!ok) {
+                logError(method + " " + path + " -> HTTP " + response.statusCode() + " body=" + abbreviate(response.body()));
+            }
+            return new Response(response.statusCode(), response.body(), ok);
+        } finally {
+            requestPermits.release();
         }
-        return new Response(response.statusCode(), response.body(), ok);
     }
 
     private static boolean isExpected(int status, int[] expectedStatuses) {
@@ -200,7 +243,7 @@ public final class ApiClient {
 
     private void logError(String message) {
         if (loggedErrors.incrementAndGet() <= MAX_LOGGED_ERRORS) {
-            System.err.println("[simulator] " + message);
+            System.err.println("[simulator] " + LocalTime.now().format(ERROR_TIME) + " " + message);
         }
     }
 
