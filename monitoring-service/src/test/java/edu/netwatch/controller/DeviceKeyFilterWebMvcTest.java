@@ -11,8 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import edu.netwatch.dto.RegisterDeviceRequest;
-import edu.netwatch.dto.RegisterDeviceResponse;
+import edu.netwatch.dto.DeviceDtos;
 import edu.netwatch.exception.ErrorWriter;
 import edu.netwatch.model.Device;
 import edu.netwatch.model.DeviceStatus;
@@ -151,8 +150,8 @@ class DeviceKeyFilterWebMvcTest {
 
     @Test
     void registerIsExemptFromDeviceKey() throws Exception {
-        when(deviceService.register(any(RegisterDeviceRequest.class)))
-                .thenReturn(new RegisterDeviceResponse("NODE-009", "new-api-key"));
+        when(deviceService.register(any(DeviceDtos.RegisterRequest.class)))
+                .thenReturn(new DeviceDtos.RegisterResponse("NODE-009", "new-api-key"));
 
         mockMvc.perform(post("/api/device/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -161,6 +160,7 @@ class DeviceKeyFilterWebMvcTest {
                 .andExpect(header().string("Location", "/api/devices/NODE-009"))
                 .andExpect(jsonPath("$.deviceId").value("NODE-009"))
                 .andExpect(jsonPath("$.apiKey").value("new-api-key"));
-        verify(deviceService).register(any(RegisterDeviceRequest.class));
+        verify(deviceService).register(any(DeviceDtos.RegisterRequest.class));
     }
 }
+

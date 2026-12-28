@@ -3,12 +3,9 @@ package edu.netwatch.service;
 
 import java.security.SecureRandom;
 import java.util.Base64;
-import edu.netwatch.dto.CommandDetailResponse;
-import edu.netwatch.dto.DeviceDetailResponse;
-import edu.netwatch.dto.DeviceListItemResponse;
-import edu.netwatch.dto.LatestMeasurementResponse;
-import edu.netwatch.dto.RegisterDeviceRequest;
-import edu.netwatch.dto.RegisterDeviceResponse;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.dto.MeasurementDtos;
 import edu.netwatch.exception.ConflictException;
 import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Device;
@@ -55,7 +52,7 @@ public class DeviceService {
     }
 
     @Transactional
-    public RegisterDeviceResponse register(RegisterDeviceRequest request) {
+    public DeviceDtos.RegisterResponse register(DeviceDtos.RegisterRequest request) {
         String deviceId = request.deviceId().trim();
         if (deviceRepository.existsById(deviceId)) {
             throw new ConflictException("Device already exists: " + deviceId);
@@ -80,7 +77,7 @@ public class DeviceService {
             throw new ConflictException("Device already exists: " + deviceId);
         }
 
-        return new RegisterDeviceResponse(deviceId, rawApiKey);
+        return new DeviceDtos.RegisterResponse(deviceId, rawApiKey);
     }
 
     @Transactional
@@ -108,7 +105,7 @@ public class DeviceService {
     }
 
     @Transactional(readOnly = true)
-    public List<DeviceListItemResponse> listDevices(String statusParam) {
+    public List<DeviceDtos.ListItem> listDevices(String statusParam) {
         List<Device> devices;
         if (statusParam == null || statusParam.isBlank()) {
             devices = deviceRepository.findAllByOrderByRegisteredAtDescIdDesc();
@@ -118,7 +115,7 @@ public class DeviceService {
         }
 
         return devices.stream()
-                .map(d -> new DeviceListItemResponse(
+                .map(d -> new DeviceDtos.ListItem(
                         d.getId(),
                         d.getName(),
                         d.getStatus().name(),
@@ -129,18 +126,18 @@ public class DeviceService {
     }
 
     @Transactional(readOnly = true)
-    public DeviceDetailResponse getDeviceDetail(String deviceId) {
+    public DeviceDtos.DetailResponse getDeviceDetail(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
 
-        LatestMeasurementResponse latest = measurementRepository
+        MeasurementDtos.LatestResponse latest = measurementRepository
                 .findTopByDeviceIdOrderByMeasuredAtDescIdDesc(deviceId)
                 .map(this::toLatestMeasurement)
                 .orElse(null);
 
-        CommandDetailResponse command = null;
+        CommandDtos.DetailResponse command = null;
         if (device.getCommandId() != null && device.getCommandType() != null && device.getCommandStatus() != null) {
-            command = new CommandDetailResponse(
+            command = new CommandDtos.DetailResponse(
                     device.getCommandId(),
                     device.getCommandType().name(),
                     device.getCommandStatus().name(),
@@ -148,7 +145,7 @@ public class DeviceService {
             );
         }
 
-        return new DeviceDetailResponse(
+        return new DeviceDtos.DetailResponse(
                 device.getId(),
                 device.getName(),
                 device.getStatus().name(),
@@ -177,8 +174,8 @@ public class DeviceService {
         }
     }
 
-    private LatestMeasurementResponse toLatestMeasurement(Measurement m) {
-        return new LatestMeasurementResponse(
+    private MeasurementDtos.LatestResponse toLatestMeasurement(Measurement m) {
+        return new MeasurementDtos.LatestResponse(
                 m.getId(),
                 m.getMeasuredAt(),
                 m.getCpuPercent(),

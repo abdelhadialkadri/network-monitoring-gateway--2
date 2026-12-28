@@ -115,3 +115,4 @@ public class DeviceKeyFilter extends OncePerRequestFilter {
         errorWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED, AUTH_FAILURE_MESSAGE, path);
     }
 }
+

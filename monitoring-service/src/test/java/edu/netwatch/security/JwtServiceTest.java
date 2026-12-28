@@ -113,3 +113,4 @@ class JwtServiceTest {
                 () -> new JwtService(properties(SECRET, null)));
     }
 }
+

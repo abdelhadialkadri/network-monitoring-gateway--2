@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import edu.netwatch.controller.StatsController;
-import edu.netwatch.dto.StatsResponse;
+import edu.netwatch.dto.MonitoringDtos;
 import edu.netwatch.service.StatsService;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,7 @@ class ResponseTimeInterceptorTest {
 
     private MockMvc mockMvc() {
         StatsService statsService = mock(StatsService.class);
-        when(statsService.getStats()).thenReturn(new StatsResponse(
+        when(statsService.getStats()).thenReturn(new MonitoringDtos.StatsResponse(
                 Map.of("ONLINE", 1L), 2L, 0L, Map.of()
         ));
         return MockMvcBuilders.standaloneSetup(new StatsController(statsService))
@@ -59,3 +59,5 @@ class ResponseTimeInterceptorTest {
         assertTrue(output.getOut().contains("clientIp=127.0.0.1"));
     }
 }
+
+

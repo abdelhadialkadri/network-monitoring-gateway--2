@@ -1,6 +1,6 @@
 package edu.netwatch.controller;
 
-import edu.netwatch.dto.StatsResponse;
+import edu.netwatch.dto.MonitoringDtos;
 import edu.netwatch.service.StatsService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +18,8 @@ public class StatsController {
     }
 
     @GetMapping
-    public ResponseEntity<StatsResponse> getStats() {
+    public ResponseEntity<MonitoringDtos.StatsResponse> getStats() {
         return ResponseEntity.ok(statsService.getStats());
     }
 }
+

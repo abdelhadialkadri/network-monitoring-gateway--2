@@ -1,10 +1,8 @@
 package edu.netwatch.controller;
 
-import edu.netwatch.dto.CommandRequest;
-import edu.netwatch.dto.CommandResponse;
-import edu.netwatch.dto.DeviceDetailResponse;
-import edu.netwatch.dto.DeviceListItemResponse;
-import edu.netwatch.dto.MeasurementHistoryItem;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.dto.MeasurementDtos;
 import edu.netwatch.service.CommandService;
 import edu.netwatch.service.DeviceService;
 import edu.netwatch.service.MeasurementService;
@@ -42,19 +40,19 @@ public class DeviceController {
     }
 
     @GetMapping
-    public ResponseEntity<List<DeviceListItemResponse>> listDevices(
+    public ResponseEntity<List<DeviceDtos.ListItem>> listDevices(
             @RequestParam(value = "status", required = false) String status
     ) {
         return ResponseEntity.ok(deviceService.listDevices(status));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<DeviceDetailResponse> getDevice(@PathVariable("id") String id) {
+    public ResponseEntity<DeviceDtos.DetailResponse> getDevice(@PathVariable("id") String id) {
         return ResponseEntity.ok(deviceService.getDeviceDetail(id));
     }
 
     @GetMapping("/{id}/measurements")
-    public ResponseEntity<List<MeasurementHistoryItem>> getMeasurements(
+    public ResponseEntity<List<MeasurementDtos.HistoryItem>> getMeasurements(
             @PathVariable("id") String id,
             @RequestParam(value = "from", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
@@ -66,11 +64,11 @@ public class DeviceController {
     }
 
     @PostMapping("/{id}/commands")
-    public ResponseEntity<CommandResponse> sendCommand(
+    public ResponseEntity<CommandDtos.Response> sendCommand(
             @PathVariable("id") String id,
-            @Valid @RequestBody CommandRequest request
+            @Valid @RequestBody CommandDtos.CreateRequest request
     ) {
-        CommandResponse response = commandService.sendCommand(id, request);
+        CommandDtos.Response response = commandService.sendCommand(id, request);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 

@@ -34,3 +34,4 @@ public class JsonAccessDeniedHandler implements AccessDeniedHandler {
         );
     }
 }
+

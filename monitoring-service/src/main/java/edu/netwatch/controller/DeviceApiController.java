@@ -1,12 +1,8 @@
 package edu.netwatch.controller;
 
-import edu.netwatch.dto.CommandNextResponse;
-import edu.netwatch.dto.CommandResultRequest;
-import edu.netwatch.dto.MeasurementBatchRequest;
-import edu.netwatch.dto.MeasurementRequest;
-import edu.netwatch.dto.MeasurementStoredResponse;
-import edu.netwatch.dto.RegisterDeviceRequest;
-import edu.netwatch.dto.RegisterDeviceResponse;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.dto.DeviceDtos;
 import edu.netwatch.service.CommandService;
 import edu.netwatch.service.DeviceService;
 import edu.netwatch.service.MeasurementService;
@@ -41,10 +37,10 @@ public class DeviceApiController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<RegisterDeviceResponse> register(
-            @Valid @RequestBody RegisterDeviceRequest request
+    public ResponseEntity<DeviceDtos.RegisterResponse> register(
+            @Valid @RequestBody DeviceDtos.RegisterRequest request
     ) {
-        RegisterDeviceResponse response = deviceService.register(request);
+        DeviceDtos.RegisterResponse response = deviceService.register(request);
         URI location = URI.create("/api/devices/" + response.deviceId());
         return ResponseEntity.created(location).body(response);
     }
@@ -56,28 +52,28 @@ public class DeviceApiController {
     }
 
     @PostMapping("/{id}/measurements")
-    public ResponseEntity<MeasurementStoredResponse> recordMeasurement(
+    public ResponseEntity<MeasurementDtos.StoredResponse> recordMeasurement(
             @PathVariable("id") String id,
-            @Valid @RequestBody MeasurementRequest request
+            @Valid @RequestBody MeasurementDtos.Request request
     ) {
         int stored = measurementService.recordSingle(id, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new MeasurementStoredResponse(stored));
+                .body(new MeasurementDtos.StoredResponse(stored));
     }
 
     @PostMapping("/{id}/measurements/batch")
-    public ResponseEntity<MeasurementStoredResponse> recordMeasurementsBatch(
+    public ResponseEntity<MeasurementDtos.StoredResponse> recordMeasurementsBatch(
             @PathVariable("id") String id,
-            @Valid @RequestBody MeasurementBatchRequest request
+            @Valid @RequestBody MeasurementDtos.BatchRequest request
     ) {
         int stored = measurementService.recordBatch(id, request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new MeasurementStoredResponse(stored));
+                .body(new MeasurementDtos.StoredResponse(stored));
     }
 
     @GetMapping("/{id}/commands/next")
-    public ResponseEntity<CommandNextResponse> nextCommand(@PathVariable("id") String id) {
-        Optional<CommandNextResponse> next = commandService.claimNextCommand(id);
+    public ResponseEntity<CommandDtos.NextResponse> nextCommand(@PathVariable("id") String id) {
+        Optional<CommandDtos.NextResponse> next = commandService.claimNextCommand(id);
         return next.map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -86,7 +82,7 @@ public class DeviceApiController {
     public ResponseEntity<Void> reportCommandResult(
             @PathVariable("id") String id,
             @PathVariable("commandId") long commandId,
-            @Valid @RequestBody CommandResultRequest request
+            @Valid @RequestBody CommandDtos.ResultRequest request
     ) {
         commandService.reportResult(id, commandId, request);
         return ResponseEntity.noContent().build();

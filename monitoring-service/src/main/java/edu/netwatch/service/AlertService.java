@@ -1,6 +1,6 @@
 package edu.netwatch.service;
 
-import edu.netwatch.dto.AlertResponse;
+import edu.netwatch.dto.MonitoringDtos;
 import edu.netwatch.exception.ConflictException;
 import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Alert;
@@ -51,7 +51,7 @@ public class AlertService {
     }
 
     @Transactional(readOnly = true)
-    public List<AlertResponse> listAlerts(boolean openOnly) {
+    public List<MonitoringDtos.AlertResponse> listAlerts(boolean openOnly) {
         List<Alert> alerts = openOnly
                 ? alertRepository.findByAcknowledgedFalseOrderByRaisedAtDesc()
                 : alertRepository.findAllByOrderByRaisedAtDesc();
@@ -59,7 +59,7 @@ public class AlertService {
     }
 
     @Transactional
-    public AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
+    public MonitoringDtos.AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
         Alert alert = alertRepository.findById(alertId)
                 .orElseThrow(() -> new ResourceNotFoundException("Alert not found: " + alertId));
 
@@ -91,8 +91,8 @@ public class AlertService {
         eventPublisher.publishEvent(new AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
     }
 
-    private AlertResponse toResponse(Alert alert) {
-        return new AlertResponse(
+    private MonitoringDtos.AlertResponse toResponse(Alert alert) {
+        return new MonitoringDtos.AlertResponse(
                 alert.getId(),
                 alert.getDeviceId(),
                 alert.getRule().name(),
@@ -104,3 +104,4 @@ public class AlertService {
         );
     }
 }
+

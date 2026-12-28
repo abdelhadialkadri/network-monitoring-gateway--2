@@ -1,6 +1,6 @@
 package edu.netwatch.service;
 
-import edu.netwatch.dto.StatsResponse;
+import edu.netwatch.dto.MonitoringDtos;
 import edu.netwatch.model.CommandStatus;
 import edu.netwatch.model.DeviceStatus;
 import edu.netwatch.repository.AlertRepository;
@@ -29,7 +29,7 @@ public class StatsService {
     }
 
     @Transactional(readOnly = true)
-    public StatsResponse getStats() {
+    public MonitoringDtos.StatsResponse getStats() {
         Map<String, Long> devices = new LinkedHashMap<>();
         devices.put(DeviceStatus.ONLINE.name(), deviceRepository.countByStatus(DeviceStatus.ONLINE));
         devices.put(DeviceStatus.OFFLINE.name(), deviceRepository.countByStatus(DeviceStatus.OFFLINE));
@@ -44,6 +44,7 @@ public class StatsService {
         long measurements = measurementRepository.count();
         long openAlerts = alertRepository.countByAcknowledgedFalse();
 
-        return new StatsResponse(devices, measurements, openAlerts, commands);
+        return new MonitoringDtos.StatsResponse(devices, measurements, openAlerts, commands);
     }
 }
+

@@ -1,9 +1,6 @@
 package edu.netwatch.service;
 
-import edu.netwatch.dto.CommandNextResponse;
-import edu.netwatch.dto.CommandRequest;
-import edu.netwatch.dto.CommandResponse;
-import edu.netwatch.dto.CommandResultRequest;
+import edu.netwatch.dto.CommandDtos;
 import edu.netwatch.exception.ConflictException;
 import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.CommandStatus;
@@ -36,7 +33,7 @@ public class CommandService {
     }
 
     @Transactional
-    public CommandResponse sendCommand(String deviceId, CommandRequest request) {
+    public CommandDtos.Response sendCommand(String deviceId, CommandDtos.CreateRequest request) {
         CommandType commandType = parseCommandType(request.command());
         if (!deviceRepository.existsById(deviceId)) {
             throw new ResourceNotFoundException("Device not found: " + deviceId);
@@ -59,7 +56,7 @@ public class CommandService {
         Device device = deviceRepository.findById(deviceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
 
-        return new CommandResponse(
+        return new CommandDtos.Response(
                 device.getCommandId(),
                 device.getCommandType().name(),
                 device.getCommandStatus().name()
@@ -67,7 +64,7 @@ public class CommandService {
     }
 
     @Transactional
-    public Optional<CommandNextResponse> claimNextCommand(String deviceId) {
+    public Optional<CommandDtos.NextResponse> claimNextCommand(String deviceId) {
         Device device = presenceService.touch(deviceId);
 
         int claimed = deviceRepository.claimNextCommandAtomic(
@@ -80,14 +77,14 @@ public class CommandService {
             return Optional.empty();
         }
 
-        return Optional.of(new CommandNextResponse(
+        return Optional.of(new CommandDtos.NextResponse(
                 device.getCommandId(),
                 device.getCommandType().name()
         ));
     }
 
     @Transactional
-    public void reportResult(String deviceId, long commandId, CommandResultRequest request) {
+    public void reportResult(String deviceId, long commandId, CommandDtos.ResultRequest request) {
         String wireStatus = parseResultWireStatus(request.status());
         CommandStatus targetStatus = "SUCCESS".equals(wireStatus)
                 ? CommandStatus.DONE

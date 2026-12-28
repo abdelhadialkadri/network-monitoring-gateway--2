@@ -91,3 +91,4 @@ public class EventsWebSocketHandler extends TextWebSocketHandler {
         }
     }
 }
+
