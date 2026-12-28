@@ -1,40 +1,70 @@
 package edu.netwatch.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import edu.netwatch.model.DeviceEnums;
 import static org.mockito.Mockito.verify;
+import edu.netwatch.model.DeviceEnums;
 import static org.mockito.Mockito.verifyNoInteractions;
+import edu.netwatch.model.DeviceEnums;
 import static org.mockito.Mockito.when;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import edu.netwatch.model.DeviceEnums;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import edu.netwatch.model.DeviceEnums;
 
-import edu.netwatch.dto.RegisterDeviceRequest;
-import edu.netwatch.dto.RegisterDeviceResponse;
+import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.exception.ErrorWriter;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.ApiKeyHasher;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.JsonAccessDeniedHandler;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.JsonAuthenticationEntryPoint;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.JwtService;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.SecurityConfig;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.CommandService;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.DeviceService;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.MeasurementService;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Optional;
+import edu.netwatch.model.DeviceEnums;
 import org.junit.jupiter.api.BeforeEach;
+import edu.netwatch.model.DeviceEnums;
 import org.junit.jupiter.api.Test;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.beans.factory.annotation.Autowired;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.context.annotation.Import;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.http.MediaType;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.test.web.servlet.MockMvc;
+import edu.netwatch.model.DeviceEnums;
 
 @WebMvcTest(controllers = DeviceApiController.class)
 @Import({
@@ -64,7 +94,7 @@ class DeviceKeyFilterWebMvcTest {
         device.setId(id);
         device.setName("Edge Node");
         device.setApiKeyHash(apiKeyHasher.hash(rawKey));
-        device.setStatus(DeviceStatus.ONLINE);
+        device.setStatus(DeviceEnums.DeviceStatus.ONLINE);
         device.setRegisteredAt(Instant.parse("2026-12-22T10:00:00Z"));
         device.setLastSeen(Instant.parse("2026-12-22T10:00:00Z"));
         return device;
@@ -151,8 +181,8 @@ class DeviceKeyFilterWebMvcTest {
 
     @Test
     void registerIsExemptFromDeviceKey() throws Exception {
-        when(deviceService.register(any(RegisterDeviceRequest.class)))
-                .thenReturn(new RegisterDeviceResponse("NODE-009", "new-api-key"));
+        when(deviceService.register(any(DeviceDtos.RegisterRequest.class)))
+                .thenReturn(new DeviceDtos.RegisterResponse("NODE-009", "new-api-key"));
 
         mockMvc.perform(post("/api/device/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -161,6 +191,7 @@ class DeviceKeyFilterWebMvcTest {
                 .andExpect(header().string("Location", "/api/devices/NODE-009"))
                 .andExpect(jsonPath("$.deviceId").value("NODE-009"))
                 .andExpect(jsonPath("$.apiKey").value("new-api-key"));
-        verify(deviceService).register(any(RegisterDeviceRequest.class));
+        verify(deviceService).register(any(DeviceDtos.RegisterRequest.class));
     }
 }
+

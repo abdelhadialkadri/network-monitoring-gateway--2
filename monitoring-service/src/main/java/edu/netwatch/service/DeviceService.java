@@ -1,31 +1,85 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+
 
 import java.security.SecureRandom;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Base64;
-import edu.netwatch.dto.CommandDetailResponse;
-import edu.netwatch.dto.DeviceDetailResponse;
-import edu.netwatch.dto.DeviceListItemResponse;
-import edu.netwatch.dto.LatestMeasurementResponse;
-import edu.netwatch.dto.RegisterDeviceRequest;
-import edu.netwatch.dto.RegisterDeviceResponse;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Measurement;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.AlertRepository;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.MeasurementRepository;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.ApiKeyHasher;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.List;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Locale;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.dao.DataIntegrityViolationException;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 
 @Service
 public class DeviceService {
@@ -55,10 +109,10 @@ public class DeviceService {
     }
 
     @Transactional
-    public RegisterDeviceResponse register(RegisterDeviceRequest request) {
+    public DeviceDtos.RegisterResponse register(DeviceDtos.RegisterRequest request) {
         String deviceId = request.deviceId().trim();
         if (deviceRepository.existsById(deviceId)) {
-            throw new ConflictException("Device already exists: " + deviceId);
+            throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
         }
 
         Instant now = Instant.now();
@@ -70,17 +124,17 @@ public class DeviceService {
         device.setId(deviceId);
         device.setName(request.name().trim());
         device.setApiKeyHash(apiKeyHash);
-        device.setStatus(DeviceStatus.ONLINE);
+        device.setStatus(DeviceEnums.DeviceStatus.ONLINE);
         device.setRegisteredAt(now);
         device.setLastSeen(now);
 
         try {
             deviceRepository.saveAndFlush(device);
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("Device already exists: " + deviceId);
+            throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
         }
 
-        return new RegisterDeviceResponse(deviceId, rawApiKey);
+        return new DeviceDtos.RegisterResponse(deviceId, rawApiKey);
     }
 
     @Transactional
@@ -91,16 +145,16 @@ public class DeviceService {
     @Transactional
     public void disconnect(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
-        DeviceStatus previousStatus = device.getStatus();
+        DeviceEnums.DeviceStatus previousStatus = device.getStatus();
         device.setLastSeen(Instant.now());
 
-        if (previousStatus != DeviceStatus.DISCONNECTED) {
-            device.setStatus(DeviceStatus.DISCONNECTED);
+        if (previousStatus != DeviceEnums.DeviceStatus.DISCONNECTED) {
+            device.setStatus(DeviceEnums.DeviceStatus.DISCONNECTED);
             deviceRepository.save(device);
             eventPublisher.publishEvent(
-                    new DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.DISCONNECTED.name())
+                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceEnums.DeviceStatus.DISCONNECTED.name())
             );
         } else {
             deviceRepository.save(device);
@@ -108,17 +162,17 @@ public class DeviceService {
     }
 
     @Transactional(readOnly = true)
-    public List<DeviceListItemResponse> listDevices(String statusParam) {
+    public List<DeviceDtos.ListItem> listDevices(String statusParam) {
         List<Device> devices;
         if (statusParam == null || statusParam.isBlank()) {
             devices = deviceRepository.findAllByOrderByRegisteredAtDescIdDesc();
         } else {
-            DeviceStatus status = parseStatus(statusParam);
+            DeviceEnums.DeviceStatus status = parseStatus(statusParam);
             devices = deviceRepository.findByStatusOrderByRegisteredAtDescIdDesc(status);
         }
 
         return devices.stream()
-                .map(d -> new DeviceListItemResponse(
+                .map(d -> new DeviceDtos.ListItem(
                         d.getId(),
                         d.getName(),
                         d.getStatus().name(),
@@ -129,18 +183,18 @@ public class DeviceService {
     }
 
     @Transactional(readOnly = true)
-    public DeviceDetailResponse getDeviceDetail(String deviceId) {
+    public DeviceDtos.DetailResponse getDeviceDetail(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
-        LatestMeasurementResponse latest = measurementRepository
+        MeasurementDtos.LatestResponse latest = measurementRepository
                 .findTopByDeviceIdOrderByMeasuredAtDescIdDesc(deviceId)
                 .map(this::toLatestMeasurement)
                 .orElse(null);
 
-        CommandDetailResponse command = null;
+        CommandDtos.DetailResponse command = null;
         if (device.getCommandId() != null && device.getCommandType() != null && device.getCommandStatus() != null) {
-            command = new CommandDetailResponse(
+            command = new CommandDtos.DetailResponse(
                     device.getCommandId(),
                     device.getCommandType().name(),
                     device.getCommandStatus().name(),
@@ -148,7 +202,7 @@ public class DeviceService {
             );
         }
 
-        return new DeviceDetailResponse(
+        return new DeviceDtos.DetailResponse(
                 device.getId(),
                 device.getName(),
                 device.getStatus().name(),
@@ -162,23 +216,23 @@ public class DeviceService {
     @Transactional
     public void deleteDevice(String deviceId) {
         if (!deviceRepository.existsById(deviceId)) {
-            throw new ResourceNotFoundException("Device not found: " + deviceId);
+            throw new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId);
         }
         alertRepository.deleteByDeviceId(deviceId);
         measurementRepository.deleteByDeviceId(deviceId);
         deviceRepository.deleteById(deviceId);
     }
 
-    private DeviceStatus parseStatus(String raw) {
+    private DeviceEnums.DeviceStatus parseStatus(String raw) {
         try {
-            return DeviceStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            return DeviceEnums.DeviceStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Invalid device status: " + raw);
         }
     }
 
-    private LatestMeasurementResponse toLatestMeasurement(Measurement m) {
-        return new LatestMeasurementResponse(
+    private MeasurementDtos.LatestResponse toLatestMeasurement(Measurement m) {
+        return new MeasurementDtos.LatestResponse(
                 m.getId(),
                 m.getMeasuredAt(),
                 m.getCpuPercent(),

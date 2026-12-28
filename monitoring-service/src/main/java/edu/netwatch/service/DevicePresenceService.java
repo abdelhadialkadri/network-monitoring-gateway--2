@@ -1,14 +1,36 @@
 package edu.netwatch.service;
 
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+
 import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 
 @Service
 public class DevicePresenceService {
@@ -27,15 +49,15 @@ public class DevicePresenceService {
     @Transactional
     public Device touch(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
-        DeviceStatus previousStatus = device.getStatus();
+        DeviceEnums.DeviceStatus previousStatus = device.getStatus();
         device.setLastSeen(Instant.now());
 
-        if (previousStatus != DeviceStatus.ONLINE) {
-            device.setStatus(DeviceStatus.ONLINE);
+        if (previousStatus != DeviceEnums.DeviceStatus.ONLINE) {
+            device.setStatus(DeviceEnums.DeviceStatus.ONLINE);
             eventPublisher.publishEvent(
-                    new DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.ONLINE.name())
+                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceEnums.DeviceStatus.ONLINE.name())
             );
         }
 

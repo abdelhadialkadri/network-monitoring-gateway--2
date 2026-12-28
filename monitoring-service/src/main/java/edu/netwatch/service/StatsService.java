@@ -1,15 +1,21 @@
 package edu.netwatch.service;
 
-import edu.netwatch.dto.StatsResponse;
-import edu.netwatch.model.CommandStatus;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.dto.MonitoringDtos;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.AlertRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.MeasurementRepository;
+import edu.netwatch.model.DeviceEnums;
 import java.util.LinkedHashMap;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Map;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.model.DeviceEnums;
 
 @Service
 public class StatsService {
@@ -29,21 +35,22 @@ public class StatsService {
     }
 
     @Transactional(readOnly = true)
-    public StatsResponse getStats() {
+    public MonitoringDtos.StatsResponse getStats() {
         Map<String, Long> devices = new LinkedHashMap<>();
-        devices.put(DeviceStatus.ONLINE.name(), deviceRepository.countByStatus(DeviceStatus.ONLINE));
-        devices.put(DeviceStatus.OFFLINE.name(), deviceRepository.countByStatus(DeviceStatus.OFFLINE));
-        devices.put(DeviceStatus.DISCONNECTED.name(), deviceRepository.countByStatus(DeviceStatus.DISCONNECTED));
+        devices.put(DeviceEnums.DeviceStatus.ONLINE.name(), deviceRepository.countByStatus(DeviceEnums.DeviceStatus.ONLINE));
+        devices.put(DeviceEnums.DeviceStatus.OFFLINE.name(), deviceRepository.countByStatus(DeviceEnums.DeviceStatus.OFFLINE));
+        devices.put(DeviceEnums.DeviceStatus.DISCONNECTED.name(), deviceRepository.countByStatus(DeviceEnums.DeviceStatus.DISCONNECTED));
 
         Map<String, Long> commands = new LinkedHashMap<>();
-        commands.put(CommandStatus.PENDING.name(), deviceRepository.countByCommandStatus(CommandStatus.PENDING));
-        commands.put(CommandStatus.SENT.name(), deviceRepository.countByCommandStatus(CommandStatus.SENT));
-        commands.put(CommandStatus.DONE.name(), deviceRepository.countByCommandStatus(CommandStatus.DONE));
-        commands.put(CommandStatus.FAILED.name(), deviceRepository.countByCommandStatus(CommandStatus.FAILED));
+        commands.put(DeviceEnums.CommandStatus.PENDING.name(), deviceRepository.countByCommandStatus(DeviceEnums.CommandStatus.PENDING));
+        commands.put(DeviceEnums.CommandStatus.SENT.name(), deviceRepository.countByCommandStatus(DeviceEnums.CommandStatus.SENT));
+        commands.put(DeviceEnums.CommandStatus.DONE.name(), deviceRepository.countByCommandStatus(DeviceEnums.CommandStatus.DONE));
+        commands.put(DeviceEnums.CommandStatus.FAILED.name(), deviceRepository.countByCommandStatus(DeviceEnums.CommandStatus.FAILED));
 
         long measurements = measurementRepository.count();
         long openAlerts = alertRepository.countByAcknowledgedFalse();
 
-        return new StatsResponse(devices, measurements, openAlerts, commands);
+        return new MonitoringDtos.StatsResponse(devices, measurements, openAlerts, commands);
     }
 }
+

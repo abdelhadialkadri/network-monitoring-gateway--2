@@ -34,3 +34,4 @@ class ErrorWriterTest {
         assertNotNull(Instant.parse(json.get("timestamp").asText()));
     }
 }
+

@@ -16,12 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import edu.netwatch.config.WebMvcConfig;
-import edu.netwatch.dto.AlertResponse;
-import edu.netwatch.dto.CommandRequest;
-import edu.netwatch.dto.CommandResponse;
-import edu.netwatch.dto.DeviceListItemResponse;
-import edu.netwatch.dto.MeasurementHistoryItem;
-import edu.netwatch.dto.StatsResponse;
+import edu.netwatch.dto.MonitoringDtos;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.dto.MeasurementDtos;
 import edu.netwatch.exception.ErrorWriter;
 import edu.netwatch.repository.DeviceRepository;
 import edu.netwatch.security.ApiKeyHasher;
@@ -89,7 +87,7 @@ class SecurityWebMvcTest {
     @Test
     void loginSuccessReturnsJwtThatAuthorizesOperatorEndpointAndSetsResponseTimeHeader() throws Exception {
         String token = loginAndGetToken("operator", "operator123", "OPERATOR");
-        when(statsService.getStats()).thenReturn(new StatsResponse(
+        when(statsService.getStats()).thenReturn(new MonitoringDtos.StatsResponse(
                 Map.of("ONLINE", 2L), 5L, 1L, Map.of("PENDING", 1L)
         ));
 
@@ -103,7 +101,7 @@ class SecurityWebMvcTest {
     @Test
     void jwtOperatorAcknowledgeUsesUsernameFromSubject() throws Exception {
         String token = loginAndGetToken("operator", "operator123", "OPERATOR");
-        AlertResponse acknowledged = new AlertResponse(
+        MonitoringDtos.AlertResponse acknowledged = new MonitoringDtos.AlertResponse(
                 7L, "NODE-001", "CPU_HIGH", 95.0, Instant.parse("2026-12-22T10:15:30Z"),
                 true, "operator", Instant.parse("2026-12-22T10:16:00Z")
         );
@@ -175,18 +173,18 @@ class SecurityWebMvcTest {
     @WithMockUser(username = "operator", roles = "OPERATOR")
     void operatorCanReadDevicesAlertsAndStats() throws Exception {
         when(deviceService.listDevices(null)).thenReturn(List.of(
-                new DeviceListItemResponse("NODE-001", "Node 1", "ONLINE",
+                new DeviceDtos.ListItem("NODE-001", "Node 1", "ONLINE",
                         Instant.parse("2026-12-22T10:00:00Z"), Instant.parse("2026-12-22T10:05:00Z"))
         ));
         when(alertService.listAlerts(true)).thenReturn(List.of(
-                new AlertResponse(1L, "NODE-001", "CPU_HIGH", 95.0,
+                new MonitoringDtos.AlertResponse(1L, "NODE-001", "CPU_HIGH", 95.0,
                         Instant.parse("2026-12-22T10:15:30Z"), false, null, null)
         ));
         when(measurementService.getHistory("NODE-001", null, null, null)).thenReturn(List.of(
-                new MeasurementHistoryItem(10L, Instant.parse("2026-12-22T10:15:30Z"),
+                new MeasurementDtos.HistoryItem(10L, Instant.parse("2026-12-22T10:15:30Z"),
                         95.0, 20.0, 100L, 200L)
         ));
-        when(statsService.getStats()).thenReturn(new StatsResponse(Map.of(), 0L, 0L, Map.of()));
+        when(statsService.getStats()).thenReturn(new MonitoringDtos.StatsResponse(Map.of(), 0L, 0L, Map.of()));
 
         mockMvc.perform(get("/api/devices")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("NODE-001"));
@@ -226,8 +224,8 @@ class SecurityWebMvcTest {
     @Test
     @WithMockUser(username = "admin", roles = "ADMIN")
     void adminCanSendCommandAndDeleteDevice() throws Exception {
-        when(commandService.sendCommand(eq("NODE-001"), any(CommandRequest.class)))
-                .thenReturn(new CommandResponse(41L, "GET_STATUS", "PENDING"));
+        when(commandService.sendCommand(eq("NODE-001"), any(CommandDtos.CreateRequest.class)))
+                .thenReturn(new CommandDtos.Response(41L, "GET_STATUS", "PENDING"));
 
         mockMvc.perform(post("/api/devices/NODE-001/commands")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -236,7 +234,9 @@ class SecurityWebMvcTest {
                 .andExpect(jsonPath("$.commandId").value(41))
                 .andExpect(jsonPath("$.status").value("PENDING"));
         mockMvc.perform(delete("/api/devices/NODE-001")).andExpect(status().isNoContent());
-        verify(commandService).sendCommand(eq("NODE-001"), any(CommandRequest.class));
+        verify(commandService).sendCommand(eq("NODE-001"), any(CommandDtos.CreateRequest.class));
         verify(deviceService).deleteDevice("NODE-001");
     }
 }
+
+

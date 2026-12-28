@@ -1,17 +1,23 @@
 package edu.netwatch.websocket;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import edu.netwatch.service.event.MonitoringEvents;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.netwatch.service.event.AlertRaisedEvent;
-import edu.netwatch.service.event.CommandDoneEvent;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.LinkedHashMap;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.Map;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.slf4j.Logger;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.slf4j.LoggerFactory;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Component;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.event.TransactionPhase;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.event.TransactionalEventListener;
+import edu.netwatch.service.event.MonitoringEvents;
 
 /**
  * Translates Student A's application events into the contract's WebSocket JSON messages
@@ -31,7 +37,7 @@ public class EventBroadcastListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onAlertRaised(AlertRaisedEvent event) {
+    public void onAlertRaised(MonitoringEvents.AlertRaisedEvent event) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "ALERT_RAISED");
         payload.put("deviceId", event.deviceId());
@@ -41,7 +47,7 @@ public class EventBroadcastListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onDeviceStatusChanged(DeviceStatusEvent event) {
+    public void onDeviceStatusChanged(MonitoringEvents.DeviceStatusEvent event) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "DEVICE_STATUS");
         payload.put("deviceId", event.deviceId());
@@ -51,7 +57,7 @@ public class EventBroadcastListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
-    public void onCommandDone(CommandDoneEvent event) {
+    public void onCommandDone(MonitoringEvents.CommandDoneEvent event) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "COMMAND_DONE");
         payload.put("deviceId", event.deviceId());
@@ -71,3 +77,4 @@ public class EventBroadcastListener {
         }
     }
 }
+

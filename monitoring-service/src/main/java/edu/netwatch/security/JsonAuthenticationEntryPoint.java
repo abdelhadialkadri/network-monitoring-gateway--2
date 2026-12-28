@@ -34,3 +34,4 @@ public class JsonAuthenticationEntryPoint implements AuthenticationEntryPoint {
         );
     }
 }
+

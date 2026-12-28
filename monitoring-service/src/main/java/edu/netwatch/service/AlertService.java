@@ -1,19 +1,30 @@
 package edu.netwatch.service;
 
-import edu.netwatch.dto.AlertResponse;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.service.event.MonitoringEvents;
+
+import edu.netwatch.dto.MonitoringDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.Alert;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.AlertRule;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.AlertRepository;
-import edu.netwatch.service.event.AlertRaisedEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import jakarta.persistence.OptimisticLockException;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.List;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class AlertService {
@@ -51,7 +62,7 @@ public class AlertService {
     }
 
     @Transactional(readOnly = true)
-    public List<AlertResponse> listAlerts(boolean openOnly) {
+    public List<MonitoringDtos.AlertResponse> listAlerts(boolean openOnly) {
         List<Alert> alerts = openOnly
                 ? alertRepository.findByAcknowledgedFalseOrderByRaisedAtDesc()
                 : alertRepository.findAllByOrderByRaisedAtDesc();
@@ -59,12 +70,12 @@ public class AlertService {
     }
 
     @Transactional
-    public AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
+    public MonitoringDtos.AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
         Alert alert = alertRepository.findById(alertId)
-                .orElseThrow(() -> new ResourceNotFoundException("Alert not found: " + alertId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Alert not found: " + alertId));
 
         if (alert.isAcknowledged()) {
-            throw new ConflictException("Alert already acknowledged: " + alertId);
+            throw new ApiExceptions.ConflictException("Alert already acknowledged: " + alertId);
         }
 
         alert.setAcknowledged(true);
@@ -75,7 +86,7 @@ public class AlertService {
             Alert saved = alertRepository.saveAndFlush(alert);
             return toResponse(saved);
         } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
-            throw new ConflictException("Alert was modified concurrently; please retry");
+            throw new ApiExceptions.ConflictException("Alert was modified concurrently; please retry");
         }
     }
 
@@ -88,11 +99,11 @@ public class AlertService {
         alert.setAcknowledged(false);
 
         Alert saved = alertRepository.saveAndFlush(alert);
-        eventPublisher.publishEvent(new AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
+        eventPublisher.publishEvent(new MonitoringEvents.AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
     }
 
-    private AlertResponse toResponse(Alert alert) {
-        return new AlertResponse(
+    private MonitoringDtos.AlertResponse toResponse(Alert alert) {
+        return new MonitoringDtos.AlertResponse(
                 alert.getId(),
                 alert.getDeviceId(),
                 alert.getRule().name(),
@@ -104,3 +115,4 @@ public class AlertService {
         );
     }
 }
+

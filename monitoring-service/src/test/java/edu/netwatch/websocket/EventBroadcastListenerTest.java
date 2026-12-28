@@ -1,15 +1,18 @@
 package edu.netwatch.websocket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import edu.netwatch.service.event.MonitoringEvents;
 import static org.mockito.Mockito.mock;
+import edu.netwatch.service.event.MonitoringEvents;
 import static org.mockito.Mockito.verify;
+import edu.netwatch.service.event.MonitoringEvents;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.netwatch.service.event.AlertRaisedEvent;
-import edu.netwatch.service.event.CommandDoneEvent;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.junit.jupiter.api.Test;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.mockito.ArgumentCaptor;
+import edu.netwatch.service.event.MonitoringEvents;
 
 class EventBroadcastListenerTest {
 
@@ -25,7 +28,7 @@ class EventBroadcastListenerTest {
 
     @Test
     void alertRaisedSerializesExactContractJson() {
-        listener.onAlertRaised(new AlertRaisedEvent("NODE-007", "CPU_HIGH", 93.4));
+        listener.onAlertRaised(new MonitoringEvents.AlertRaisedEvent("NODE-007", "CPU_HIGH", 93.4));
 
         assertEquals(
                 "{\"type\":\"ALERT_RAISED\",\"deviceId\":\"NODE-007\",\"rule\":\"CPU_HIGH\",\"value\":93.4}",
@@ -35,7 +38,7 @@ class EventBroadcastListenerTest {
 
     @Test
     void offlineAlertKeepsValueKeyWithNull() {
-        listener.onAlertRaised(new AlertRaisedEvent("NODE-007", "DEVICE_OFFLINE", null));
+        listener.onAlertRaised(new MonitoringEvents.AlertRaisedEvent("NODE-007", "DEVICE_OFFLINE", null));
 
         assertEquals(
                 "{\"type\":\"ALERT_RAISED\",\"deviceId\":\"NODE-007\",\"rule\":\"DEVICE_OFFLINE\",\"value\":null}",
@@ -45,7 +48,7 @@ class EventBroadcastListenerTest {
 
     @Test
     void deviceStatusSerializesExactContractJson() {
-        listener.onDeviceStatusChanged(new DeviceStatusEvent("NODE-012", "ONLINE", "OFFLINE"));
+        listener.onDeviceStatusChanged(new MonitoringEvents.DeviceStatusEvent("NODE-012", "ONLINE", "OFFLINE"));
 
         assertEquals(
                 "{\"type\":\"DEVICE_STATUS\",\"deviceId\":\"NODE-012\",\"from\":\"ONLINE\",\"to\":\"OFFLINE\"}",
@@ -55,7 +58,7 @@ class EventBroadcastListenerTest {
 
     @Test
     void commandDoneSerializesExactContractJson() {
-        listener.onCommandDone(new CommandDoneEvent("NODE-003", 41L, "SUCCESS"));
+        listener.onCommandDone(new MonitoringEvents.CommandDoneEvent("NODE-003", 41L, "SUCCESS"));
 
         assertEquals(
                 "{\"type\":\"COMMAND_DONE\",\"deviceId\":\"NODE-003\",\"commandId\":41,\"status\":\"SUCCESS\"}",
@@ -63,3 +66,4 @@ class EventBroadcastListenerTest {
         );
     }
 }
+

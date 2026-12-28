@@ -1,6 +1,6 @@
 package edu.netwatch.controller;
 
-import edu.netwatch.dto.AlertResponse;
+import edu.netwatch.dto.MonitoringDtos;
 import edu.netwatch.service.AlertService;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -23,14 +23,14 @@ public class AlertController {
     }
 
     @GetMapping
-    public ResponseEntity<List<AlertResponse>> listAlerts(
+    public ResponseEntity<List<MonitoringDtos.AlertResponse>> listAlerts(
             @RequestParam(value = "open", defaultValue = "false") boolean open
     ) {
         return ResponseEntity.ok(alertService.listAlerts(open));
     }
 
     @PostMapping("/{id}/acknowledge")
-    public ResponseEntity<AlertResponse> acknowledge(
+    public ResponseEntity<MonitoringDtos.AlertResponse> acknowledge(
             @PathVariable("id") Long id,
             Authentication authentication
     ) {
@@ -41,3 +41,4 @@ public class AlertController {
         return ResponseEntity.ok(alertService.acknowledge(id, actor));
     }
 }
+

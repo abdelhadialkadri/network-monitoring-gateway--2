@@ -52,3 +52,4 @@ class TimingAspectTest {
         assertFalse(output.getOut().contains("Slow service call"));
     }
 }
+

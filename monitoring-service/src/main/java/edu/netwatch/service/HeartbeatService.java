@@ -1,16 +1,43 @@
 package edu.netwatch.service;
 
 import edu.netwatch.config.NetWatchProperties;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Duration;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.List;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.scheduling.annotation.Scheduled;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.model.DeviceEnums;
+import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 
 @Service
 public class HeartbeatService {
@@ -41,18 +68,18 @@ public class HeartbeatService {
         }
 
         Instant cutoff = Instant.now().minus(timeout);
-        List<String> timedOutIds = deviceRepository.findTimedOutDeviceIds(DeviceStatus.ONLINE, cutoff);
+        List<String> timedOutIds = deviceRepository.findTimedOutDeviceIds(DeviceEnums.DeviceStatus.ONLINE, cutoff);
 
         for (String deviceId : timedOutIds) {
             int updated = deviceRepository.markOfflineAtomic(
                     deviceId,
-                    DeviceStatus.ONLINE,
-                    DeviceStatus.OFFLINE,
+                    DeviceEnums.DeviceStatus.ONLINE,
+                    DeviceEnums.DeviceStatus.OFFLINE,
                     cutoff
             );
             if (updated == 1) {
                 eventPublisher.publishEvent(
-                        new DeviceStatusEvent(deviceId, DeviceStatus.ONLINE.name(), DeviceStatus.OFFLINE.name())
+                        new MonitoringEvents.DeviceStatusEvent(deviceId, DeviceEnums.DeviceStatus.ONLINE.name(), DeviceEnums.DeviceStatus.OFFLINE.name())
                 );
                 alertService.raiseOfflineAlert(deviceId);
             }

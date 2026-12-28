@@ -49,3 +49,4 @@ class AlertRulesTest {
         assertEquals(2, both.size());
     }
 }
+

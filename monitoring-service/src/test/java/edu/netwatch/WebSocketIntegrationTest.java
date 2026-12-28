@@ -6,11 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.netwatch.dto.CommandRequest;
-import edu.netwatch.dto.CommandResponse;
-import edu.netwatch.dto.CommandResultRequest;
-import edu.netwatch.dto.MeasurementRequest;
-import edu.netwatch.dto.RegisterDeviceRequest;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.dto.DeviceDtos;
 import edu.netwatch.security.JwtService;
 import edu.netwatch.service.CommandService;
 import edu.netwatch.service.DeviceService;
@@ -142,9 +140,9 @@ class WebSocketIntegrationTest {
         String deviceId = "WS-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
 
         try {
-            deviceService.register(new RegisterDeviceRequest(deviceId, "WebSocket Test Node"));
+            deviceService.register(new DeviceDtos.RegisterRequest(deviceId, "WebSocket Test Node"));
 
-            measurementService.recordSingle(deviceId, new MeasurementRequest(null, 95.0, 10.0, 10L, 20L));
+            measurementService.recordSingle(deviceId, new MeasurementDtos.Request(null, 95.0, 10.0, 10L, 20L));
             JsonNode alert = awaitMessage(messages);
             assertEquals("ALERT_RAISED", alert.get("type").asText());
             assertEquals(deviceId, alert.get("deviceId").asText());
@@ -152,12 +150,12 @@ class WebSocketIntegrationTest {
             assertEquals(95.0, alert.get("value").asDouble(), 0.0001);
             assertEquals(Set.of("type", "deviceId", "rule", "value"), fieldNames(alert));
 
-            CommandResponse command = commandService.sendCommand(deviceId, new CommandRequest("GET_STATUS"));
+            CommandDtos.Response command = commandService.sendCommand(deviceId, new CommandDtos.CreateRequest("GET_STATUS"));
             assertNotNull(commandService.claimNextCommand(deviceId).orElseThrow());
             commandService.reportResult(
                     deviceId,
                     command.commandId(),
-                    new CommandResultRequest("SUCCESS")
+                    new CommandDtos.ResultRequest("SUCCESS")
             );
             JsonNode commandDone = awaitMessage(messages);
             assertEquals("COMMAND_DONE", commandDone.get("type").asText());
@@ -257,3 +255,4 @@ class WebSocketIntegrationTest {
         }
     }
 }
+

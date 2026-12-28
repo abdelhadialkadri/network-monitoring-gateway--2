@@ -1,10 +1,9 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+
 import edu.netwatch.config.NetWatchProperties;
-import edu.netwatch.dto.MeasurementBatchRequest;
-import edu.netwatch.dto.MeasurementHistoryItem;
-import edu.netwatch.dto.MeasurementRequest;
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.dto.MeasurementDtos;
 import edu.netwatch.model.Measurement;
 import edu.netwatch.repository.DeviceRepository;
 import edu.netwatch.repository.MeasurementRepository;
@@ -42,7 +41,7 @@ public class MeasurementService {
     }
 
     @Transactional
-    public int recordSingle(String deviceId, MeasurementRequest request) {
+    public int recordSingle(String deviceId, MeasurementDtos.Request request) {
         validateRequest(request);
         presenceService.touch(deviceId);
 
@@ -60,7 +59,7 @@ public class MeasurementService {
     }
 
     @Transactional
-    public int recordBatch(String deviceId, MeasurementBatchRequest request) {
+    public int recordBatch(String deviceId, MeasurementDtos.BatchRequest request) {
         if (request == null || request.measurements() == null || request.measurements().isEmpty()) {
             throw new IllegalArgumentException("measurements must not be empty");
         }
@@ -69,8 +68,8 @@ public class MeasurementService {
             throw new IllegalArgumentException("Batch size exceeds maximum allowed: " + maxBatchSize);
         }
 
-        List<MeasurementRequest> items = request.measurements();
-        for (MeasurementRequest item : items) {
+        List<MeasurementDtos.Request> items = request.measurements();
+        for (MeasurementDtos.Request item : items) {
             validateRequest(item);
         }
 
@@ -78,7 +77,7 @@ public class MeasurementService {
 
         Instant now = Instant.now();
         List<Measurement> entities = new ArrayList<>(items.size());
-        for (MeasurementRequest item : items) {
+        for (MeasurementDtos.Request item : items) {
             entities.add(toEntity(deviceId, item, now));
         }
 
@@ -95,14 +94,14 @@ public class MeasurementService {
     }
 
     @Transactional(readOnly = true)
-    public List<MeasurementHistoryItem> getHistory(
+    public List<MeasurementDtos.HistoryItem> getHistory(
             String deviceId,
             Instant from,
             Instant to,
             Integer limit
     ) {
         if (!deviceRepository.existsById(deviceId)) {
-            throw new ResourceNotFoundException("Device not found: " + deviceId);
+            throw new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId);
         }
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("'from' must not be after 'to'");
@@ -134,7 +133,7 @@ public class MeasurementService {
         }
 
         return rows.stream()
-                .map(m -> new MeasurementHistoryItem(
+                .map(m -> new MeasurementDtos.HistoryItem(
                         m.getId(),
                         m.getMeasuredAt(),
                         m.getCpuPercent(),
@@ -145,7 +144,7 @@ public class MeasurementService {
                 .toList();
     }
 
-    private void validateRequest(MeasurementRequest request) {
+    private void validateRequest(MeasurementDtos.Request request) {
         if (request == null
                 || request.cpuPercent() == null
                 || request.memoryPercent() == null
@@ -166,7 +165,7 @@ public class MeasurementService {
         }
     }
 
-    private Measurement toEntity(String deviceId, MeasurementRequest request, Instant fallbackTime) {
+    private Measurement toEntity(String deviceId, MeasurementDtos.Request request, Instant fallbackTime) {
         Measurement m = new Measurement();
         m.setDeviceId(deviceId);
         m.setMeasuredAt(request.measuredAt() != null ? request.measuredAt() : fallbackTime);
