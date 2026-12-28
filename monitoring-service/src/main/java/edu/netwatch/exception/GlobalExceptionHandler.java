@@ -1,5 +1,7 @@
 package edu.netwatch.exception;
 
+import edu.netwatch.exception.ApiExceptions;
+
 import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -74,7 +76,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({
-            ResourceNotFoundException.class,
+            ApiExceptions.ResourceNotFoundException.class,
             NoResourceFoundException.class,
             NoHandlerFoundException.class
     })
@@ -82,15 +84,15 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request
     ) {
-        String message = ex instanceof ResourceNotFoundException && ex.getMessage() != null
+        String message = ex instanceof ApiExceptions.ResourceNotFoundException && ex.getMessage() != null
                 ? ex.getMessage()
                 : "Resource not found";
         return build(HttpStatus.NOT_FOUND, message, request);
     }
 
-    @ExceptionHandler(ConflictException.class)
+    @ExceptionHandler(ApiExceptions.ConflictException.class)
     public ResponseEntity<ErrorResponse> handleConflict(
-            ConflictException ex,
+            ApiExceptions.ConflictException ex,
             HttpServletRequest request
     ) {
         String message = ex.getMessage() != null ? ex.getMessage() : "Conflict";

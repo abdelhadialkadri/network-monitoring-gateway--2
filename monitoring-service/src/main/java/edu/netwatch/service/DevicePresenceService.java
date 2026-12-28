@@ -1,6 +1,7 @@
 package edu.netwatch.service;
 
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.exception.ApiExceptions;
+
 import edu.netwatch.model.Device;
 import edu.netwatch.model.DeviceStatus;
 import edu.netwatch.repository.DeviceRepository;
@@ -27,7 +28,7 @@ public class DevicePresenceService {
     @Transactional
     public Device touch(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
         DeviceStatus previousStatus = device.getStatus();
         device.setLastSeen(Instant.now());

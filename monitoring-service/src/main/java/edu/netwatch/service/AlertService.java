@@ -1,8 +1,8 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+
 import edu.netwatch.dto.MonitoringDtos;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Alert;
 import edu.netwatch.model.AlertRule;
 import edu.netwatch.repository.AlertRepository;
@@ -61,10 +61,10 @@ public class AlertService {
     @Transactional
     public MonitoringDtos.AlertResponse acknowledge(Long alertId, String acknowledgedBy) {
         Alert alert = alertRepository.findById(alertId)
-                .orElseThrow(() -> new ResourceNotFoundException("Alert not found: " + alertId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Alert not found: " + alertId));
 
         if (alert.isAcknowledged()) {
-            throw new ConflictException("Alert already acknowledged: " + alertId);
+            throw new ApiExceptions.ConflictException("Alert already acknowledged: " + alertId);
         }
 
         alert.setAcknowledged(true);
@@ -75,7 +75,7 @@ public class AlertService {
             Alert saved = alertRepository.saveAndFlush(alert);
             return toResponse(saved);
         } catch (ObjectOptimisticLockingFailureException | OptimisticLockException ex) {
-            throw new ConflictException("Alert was modified concurrently; please retry");
+            throw new ApiExceptions.ConflictException("Alert was modified concurrently; please retry");
         }
     }
 

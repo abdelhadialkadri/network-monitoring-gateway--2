@@ -1,8 +1,9 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+
 import edu.netwatch.config.NetWatchProperties;
 import edu.netwatch.dto.MeasurementDtos;
-import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Measurement;
 import edu.netwatch.repository.DeviceRepository;
 import edu.netwatch.repository.MeasurementRepository;
@@ -100,7 +101,7 @@ public class MeasurementService {
             Integer limit
     ) {
         if (!deviceRepository.existsById(deviceId)) {
-            throw new ResourceNotFoundException("Device not found: " + deviceId);
+            throw new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId);
         }
         if (from != null && to != null && from.isAfter(to)) {
             throw new IllegalArgumentException("'from' must not be after 'to'");

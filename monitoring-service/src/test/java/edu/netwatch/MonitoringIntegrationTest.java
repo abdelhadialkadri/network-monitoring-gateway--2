@@ -1,34 +1,58 @@
 package edu.netwatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import edu.netwatch.exception.ApiExceptions;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import edu.netwatch.exception.ApiExceptions;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import edu.netwatch.exception.ApiExceptions;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import edu.netwatch.exception.ApiExceptions;
 
 import edu.netwatch.dto.MonitoringDtos;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.dto.DeviceDtos;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.model.AlertRule;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.model.Device;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.AlertService;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.CommandService;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.DeviceService;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.HeartbeatService;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.MeasurementService;
+import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.service.StatsService;
+import edu.netwatch.exception.ApiExceptions;
 import java.time.Instant;
+import edu.netwatch.exception.ApiExceptions;
 import java.time.temporal.ChronoUnit;
+import edu.netwatch.exception.ApiExceptions;
 import java.util.List;
+import edu.netwatch.exception.ApiExceptions;
 import org.junit.jupiter.api.Test;
+import edu.netwatch.exception.ApiExceptions;
 import org.springframework.beans.factory.annotation.Autowired;
+import edu.netwatch.exception.ApiExceptions;
 import org.springframework.boot.test.context.SpringBootTest;
+import edu.netwatch.exception.ApiExceptions;
 import org.springframework.test.context.ActiveProfiles;
+import edu.netwatch.exception.ApiExceptions;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.exception.ApiExceptions;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -49,7 +73,7 @@ class MonitoringIntegrationTest {
                 new DeviceDtos.RegisterRequest("dev-1", "Edge Node 1")
         );
         assertNotNull(reg.apiKey());
-        assertThrows(ConflictException.class, () ->
+        assertThrows(ApiExceptions.ConflictException.class, () ->
                 deviceService.register(new DeviceDtos.RegisterRequest("dev-1", "Duplicate"))
         );
 
@@ -67,7 +91,7 @@ class MonitoringIntegrationTest {
 
         Long alertId = openAlerts.get(0).id();
         alertService.acknowledge(alertId, "operator");
-        assertThrows(ConflictException.class, () -> alertService.acknowledge(alertId, "operator"));
+        assertThrows(ApiExceptions.ConflictException.class, () -> alertService.acknowledge(alertId, "operator"));
 
         MeasurementDtos.BatchRequest badBatch = new MeasurementDtos.BatchRequest(List.of(
                 new MeasurementDtos.Request(null, 20.0, 20.0, 10L, 10L),
@@ -85,12 +109,12 @@ class MonitoringIntegrationTest {
         assertTrue(commandService.claimNextCommand("dev-1").isEmpty());
 
         commandService.reportResult("dev-1", cmd.commandId(), new CommandDtos.ResultRequest("SUCCESS"));
-        assertThrows(ConflictException.class, () ->
+        assertThrows(ApiExceptions.ConflictException.class, () ->
                 commandService.reportResult("dev-1", cmd.commandId(), new CommandDtos.ResultRequest("SUCCESS"))
         );
 
         deviceService.deleteDevice("dev-1");
-        assertThrows(ResourceNotFoundException.class, () -> deviceService.getDeviceDetail("dev-1"));
+        assertThrows(ApiExceptions.ResourceNotFoundException.class, () -> deviceService.getDeviceDetail("dev-1"));
     }
 
     @Test

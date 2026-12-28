@@ -1,13 +1,13 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+
 
 import java.security.SecureRandom;
 import java.util.Base64;
 import edu.netwatch.dto.CommandDtos;
 import edu.netwatch.dto.DeviceDtos;
 import edu.netwatch.dto.MeasurementDtos;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.Device;
 import edu.netwatch.model.DeviceStatus;
 import edu.netwatch.model.Measurement;
@@ -55,7 +55,7 @@ public class DeviceService {
     public DeviceDtos.RegisterResponse register(DeviceDtos.RegisterRequest request) {
         String deviceId = request.deviceId().trim();
         if (deviceRepository.existsById(deviceId)) {
-            throw new ConflictException("Device already exists: " + deviceId);
+            throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
         }
 
         Instant now = Instant.now();
@@ -74,7 +74,7 @@ public class DeviceService {
         try {
             deviceRepository.saveAndFlush(device);
         } catch (DataIntegrityViolationException ex) {
-            throw new ConflictException("Device already exists: " + deviceId);
+            throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
         }
 
         return new DeviceDtos.RegisterResponse(deviceId, rawApiKey);
@@ -88,7 +88,7 @@ public class DeviceService {
     @Transactional
     public void disconnect(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
         DeviceStatus previousStatus = device.getStatus();
         device.setLastSeen(Instant.now());
@@ -128,7 +128,7 @@ public class DeviceService {
     @Transactional(readOnly = true)
     public DeviceDtos.DetailResponse getDeviceDetail(String deviceId) {
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
         MeasurementDtos.LatestResponse latest = measurementRepository
                 .findTopByDeviceIdOrderByMeasuredAtDescIdDesc(deviceId)
@@ -159,7 +159,7 @@ public class DeviceService {
     @Transactional
     public void deleteDevice(String deviceId) {
         if (!deviceRepository.existsById(deviceId)) {
-            throw new ResourceNotFoundException("Device not found: " + deviceId);
+            throw new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId);
         }
         alertRepository.deleteByDeviceId(deviceId);
         measurementRepository.deleteByDeviceId(deviceId);

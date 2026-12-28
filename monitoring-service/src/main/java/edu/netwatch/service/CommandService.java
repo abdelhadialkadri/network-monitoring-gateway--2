@@ -1,8 +1,8 @@
 package edu.netwatch.service;
 
+import edu.netwatch.exception.ApiExceptions;
+
 import edu.netwatch.dto.CommandDtos;
-import edu.netwatch.exception.ConflictException;
-import edu.netwatch.exception.ResourceNotFoundException;
 import edu.netwatch.model.CommandStatus;
 import edu.netwatch.model.CommandType;
 import edu.netwatch.model.Device;
@@ -36,7 +36,7 @@ public class CommandService {
     public CommandDtos.Response sendCommand(String deviceId, CommandDtos.CreateRequest request) {
         CommandType commandType = parseCommandType(request.command());
         if (!deviceRepository.existsById(deviceId)) {
-            throw new ResourceNotFoundException("Device not found: " + deviceId);
+            throw new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId);
         }
 
         Instant now = Instant.now();
@@ -50,11 +50,11 @@ public class CommandService {
         );
 
         if (updated == 0) {
-            throw new ConflictException("Device already has an active command in progress: " + deviceId);
+            throw new ApiExceptions.ConflictException("Device already has an active command in progress: " + deviceId);
         }
 
         Device device = deviceRepository.findById(deviceId)
-                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
         return new CommandDtos.Response(
                 device.getCommandId(),
@@ -93,7 +93,7 @@ public class CommandService {
         Device device = presenceService.touch(deviceId);
 
         if (device.getCommandId() == null || device.getCommandId() != commandId) {
-            throw new ResourceNotFoundException("Command not found for device: " + commandId);
+            throw new ApiExceptions.ResourceNotFoundException("Command not found for device: " + commandId);
         }
 
         int updated = deviceRepository.completeCommandAtomic(
@@ -104,7 +104,7 @@ public class CommandService {
         );
 
         if (updated == 0) {
-            throw new ConflictException("Command is not in SENT state or already completed: " + commandId);
+            throw new ApiExceptions.ConflictException("Command is not in SENT state or already completed: " + commandId);
         }
 
         eventPublisher.publishEvent(new CommandDoneEvent(deviceId, commandId, wireStatus));
