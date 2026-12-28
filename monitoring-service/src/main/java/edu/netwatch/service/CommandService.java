@@ -1,19 +1,30 @@
 package edu.netwatch.service;
 
 import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.service.event.MonitoringEvents;
 
 import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.CommandStatus;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.CommandType;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.Device;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.service.event.CommandDoneEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.Locale;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.Optional;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class CommandService {
@@ -107,7 +118,7 @@ public class CommandService {
             throw new ApiExceptions.ConflictException("Command is not in SENT state or already completed: " + commandId);
         }
 
-        eventPublisher.publishEvent(new CommandDoneEvent(deviceId, commandId, wireStatus));
+        eventPublisher.publishEvent(new MonitoringEvents.CommandDoneEvent(deviceId, commandId, wireStatus));
     }
 
     private CommandType parseCommandType(String raw) {

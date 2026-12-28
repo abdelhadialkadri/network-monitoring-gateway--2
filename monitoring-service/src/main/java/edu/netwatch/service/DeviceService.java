@@ -1,28 +1,47 @@
 package edu.netwatch.service;
 
 import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.service.event.MonitoringEvents;
 
 
 import java.security.SecureRandom;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.Base64;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.Device;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.Measurement;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.AlertRepository;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.MeasurementRepository;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.security.ApiKeyHasher;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.List;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.Locale;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.dao.DataIntegrityViolationException;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class DeviceService {
@@ -97,7 +116,7 @@ public class DeviceService {
             device.setStatus(DeviceStatus.DISCONNECTED);
             deviceRepository.save(device);
             eventPublisher.publishEvent(
-                    new DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.DISCONNECTED.name())
+                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.DISCONNECTED.name())
             );
         } else {
             deviceRepository.save(device);

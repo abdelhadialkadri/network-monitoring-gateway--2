@@ -1,15 +1,22 @@
 package edu.netwatch.service;
 
 import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.service.event.MonitoringEvents;
 
 import edu.netwatch.model.Device;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class DevicePresenceService {
@@ -36,7 +43,7 @@ public class DevicePresenceService {
         if (previousStatus != DeviceStatus.ONLINE) {
             device.setStatus(DeviceStatus.ONLINE);
             eventPublisher.publishEvent(
-                    new DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.ONLINE.name())
+                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.ONLINE.name())
             );
         }
 

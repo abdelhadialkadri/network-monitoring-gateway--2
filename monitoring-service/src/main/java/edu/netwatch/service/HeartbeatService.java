@@ -1,16 +1,25 @@
 package edu.netwatch.service;
 
 import edu.netwatch.config.NetWatchProperties;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.service.event.DeviceStatusEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Duration;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.List;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.scheduling.annotation.Scheduled;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class HeartbeatService {
@@ -52,7 +61,7 @@ public class HeartbeatService {
             );
             if (updated == 1) {
                 eventPublisher.publishEvent(
-                        new DeviceStatusEvent(deviceId, DeviceStatus.ONLINE.name(), DeviceStatus.OFFLINE.name())
+                        new MonitoringEvents.DeviceStatusEvent(deviceId, DeviceStatus.ONLINE.name(), DeviceStatus.OFFLINE.name())
                 );
                 alertService.raiseOfflineAlert(deviceId);
             }

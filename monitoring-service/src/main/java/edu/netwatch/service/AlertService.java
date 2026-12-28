@@ -1,19 +1,30 @@
 package edu.netwatch.service;
 
 import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.service.event.MonitoringEvents;
 
 import edu.netwatch.dto.MonitoringDtos;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.Alert;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.model.AlertRule;
+import edu.netwatch.service.event.MonitoringEvents;
 import edu.netwatch.repository.AlertRepository;
-import edu.netwatch.service.event.AlertRaisedEvent;
+import edu.netwatch.service.event.MonitoringEvents;
 import jakarta.persistence.OptimisticLockException;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.time.Instant;
+import edu.netwatch.service.event.MonitoringEvents;
 import java.util.List;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.stereotype.Service;
+import edu.netwatch.service.event.MonitoringEvents;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.service.event.MonitoringEvents;
 
 @Service
 public class AlertService {
@@ -88,7 +99,7 @@ public class AlertService {
         alert.setAcknowledged(false);
 
         Alert saved = alertRepository.saveAndFlush(alert);
-        eventPublisher.publishEvent(new AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
+        eventPublisher.publishEvent(new MonitoringEvents.AlertRaisedEvent(deviceId, rule.name(), saved.getValue()));
     }
 
     private MonitoringDtos.AlertResponse toResponse(Alert alert) {
