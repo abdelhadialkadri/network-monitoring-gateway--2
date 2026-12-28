@@ -1,47 +1,85 @@
 package edu.netwatch.service;
 
 import edu.netwatch.exception.ApiExceptions;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 
 
 import java.security.SecureRandom;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Base64;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.DeviceDtos;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.MeasurementDtos;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Device;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Measurement;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.AlertRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.MeasurementRepository;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.ApiKeyHasher;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.List;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import java.util.Locale;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.context.ApplicationEventPublisher;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.dao.DataIntegrityViolationException;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
+import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
+import edu.netwatch.model.DeviceEnums;
 
 @Service
 public class DeviceService {
@@ -86,7 +124,7 @@ public class DeviceService {
         device.setId(deviceId);
         device.setName(request.name().trim());
         device.setApiKeyHash(apiKeyHash);
-        device.setStatus(DeviceStatus.ONLINE);
+        device.setStatus(DeviceEnums.DeviceStatus.ONLINE);
         device.setRegisteredAt(now);
         device.setLastSeen(now);
 
@@ -109,14 +147,14 @@ public class DeviceService {
         Device device = deviceRepository.findById(deviceId)
                 .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
-        DeviceStatus previousStatus = device.getStatus();
+        DeviceEnums.DeviceStatus previousStatus = device.getStatus();
         device.setLastSeen(Instant.now());
 
-        if (previousStatus != DeviceStatus.DISCONNECTED) {
-            device.setStatus(DeviceStatus.DISCONNECTED);
+        if (previousStatus != DeviceEnums.DeviceStatus.DISCONNECTED) {
+            device.setStatus(DeviceEnums.DeviceStatus.DISCONNECTED);
             deviceRepository.save(device);
             eventPublisher.publishEvent(
-                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceStatus.DISCONNECTED.name())
+                    new MonitoringEvents.DeviceStatusEvent(deviceId, previousStatus.name(), DeviceEnums.DeviceStatus.DISCONNECTED.name())
             );
         } else {
             deviceRepository.save(device);
@@ -129,7 +167,7 @@ public class DeviceService {
         if (statusParam == null || statusParam.isBlank()) {
             devices = deviceRepository.findAllByOrderByRegisteredAtDescIdDesc();
         } else {
-            DeviceStatus status = parseStatus(statusParam);
+            DeviceEnums.DeviceStatus status = parseStatus(statusParam);
             devices = deviceRepository.findByStatusOrderByRegisteredAtDescIdDesc(status);
         }
 
@@ -185,9 +223,9 @@ public class DeviceService {
         deviceRepository.deleteById(deviceId);
     }
 
-    private DeviceStatus parseStatus(String raw) {
+    private DeviceEnums.DeviceStatus parseStatus(String raw) {
         try {
-            return DeviceStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            return DeviceEnums.DeviceStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             throw new IllegalArgumentException("Invalid device status: " + raw);
         }

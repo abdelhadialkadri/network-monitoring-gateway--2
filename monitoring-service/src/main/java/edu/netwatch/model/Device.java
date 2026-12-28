@@ -26,7 +26,7 @@ public class Device {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
-    private DeviceStatus status;
+    private DeviceEnums.DeviceStatus status;
 
     @Column(name = "registered_at", nullable = false)
     private Instant registeredAt;
@@ -39,11 +39,11 @@ public class Device {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "command_type", length = 32)
-    private CommandType commandType;
+    private DeviceEnums.CommandType commandType;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "command_status", length = 32)
-    private CommandStatus commandStatus;
+    private DeviceEnums.CommandStatus commandStatus;
 
     @Column(name = "command_created_at")
     private Instant commandCreatedAt;
@@ -72,11 +72,11 @@ public class Device {
         this.apiKeyHash = apiKeyHash;
     }
 
-    public DeviceStatus getStatus() {
+    public DeviceEnums.DeviceStatus getStatus() {
         return status;
     }
 
-    public void setStatus(DeviceStatus status) {
+    public void setStatus(DeviceEnums.DeviceStatus status) {
         this.status = status;
     }
 
@@ -104,19 +104,19 @@ public class Device {
         this.commandId = commandId;
     }
 
-    public CommandType getCommandType() {
+    public DeviceEnums.CommandType getCommandType() {
         return commandType;
     }
 
-    public void setCommandType(CommandType commandType) {
+    public void setCommandType(DeviceEnums.CommandType commandType) {
         this.commandType = commandType;
     }
 
-    public CommandStatus getCommandStatus() {
+    public DeviceEnums.CommandStatus getCommandStatus() {
         return commandStatus;
     }
 
-    public void setCommandStatus(CommandStatus commandStatus) {
+    public void setCommandStatus(DeviceEnums.CommandStatus commandStatus) {
         this.commandStatus = commandStatus;
     }
 

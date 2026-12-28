@@ -1,9 +1,7 @@
 package edu.netwatch.repository;
 
-import edu.netwatch.model.CommandStatus;
-import edu.netwatch.model.CommandType;
 import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceStatus;
+import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,11 +13,11 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
 
     List<Device> findAllByOrderByRegisteredAtDescIdDesc();
 
-    List<Device> findByStatusOrderByRegisteredAtDescIdDesc(DeviceStatus status);
+    List<Device> findByStatusOrderByRegisteredAtDescIdDesc(DeviceEnums.DeviceStatus status);
 
-    long countByStatus(DeviceStatus status);
+    long countByStatus(DeviceEnums.DeviceStatus status);
 
-    long countByCommandStatus(CommandStatus commandStatus);
+    long countByCommandStatus(DeviceEnums.CommandStatus commandStatus);
 
     @Query("""
             SELECT d.id FROM Device d
@@ -28,7 +26,7 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
               AND d.lastSeen < :cutoff
             """)
     List<String> findTimedOutDeviceIds(
-            @Param("status") DeviceStatus status,
+            @Param("status") DeviceEnums.DeviceStatus status,
             @Param("cutoff") Instant cutoff
     );
 
@@ -43,8 +41,8 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
             """)
     int markOfflineAtomic(
             @Param("deviceId") String deviceId,
-            @Param("onlineStatus") DeviceStatus onlineStatus,
-            @Param("offlineStatus") DeviceStatus offlineStatus,
+            @Param("onlineStatus") DeviceEnums.DeviceStatus onlineStatus,
+            @Param("offlineStatus") DeviceEnums.DeviceStatus offlineStatus,
             @Param("cutoff") Instant cutoff
     );
 
@@ -60,10 +58,10 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
             """)
     int enqueueCommandAtomic(
             @Param("deviceId") String deviceId,
-            @Param("commandType") CommandType commandType,
-            @Param("pendingStatus") CommandStatus pendingStatus,
-            @Param("doneStatus") CommandStatus doneStatus,
-            @Param("failedStatus") CommandStatus failedStatus,
+            @Param("commandType") DeviceEnums.CommandType commandType,
+            @Param("pendingStatus") DeviceEnums.CommandStatus pendingStatus,
+            @Param("doneStatus") DeviceEnums.CommandStatus doneStatus,
+            @Param("failedStatus") DeviceEnums.CommandStatus failedStatus,
             @Param("now") Instant now
     );
 
@@ -76,8 +74,8 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
             """)
     int claimNextCommandAtomic(
             @Param("deviceId") String deviceId,
-            @Param("pendingStatus") CommandStatus pendingStatus,
-            @Param("sentStatus") CommandStatus sentStatus
+            @Param("pendingStatus") DeviceEnums.CommandStatus pendingStatus,
+            @Param("sentStatus") DeviceEnums.CommandStatus sentStatus
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -91,7 +89,7 @@ public interface DeviceRepository extends JpaRepository<Device, String> {
     int completeCommandAtomic(
             @Param("deviceId") String deviceId,
             @Param("commandId") long commandId,
-            @Param("sentStatus") CommandStatus sentStatus,
-            @Param("resultStatus") CommandStatus resultStatus
+            @Param("sentStatus") DeviceEnums.CommandStatus sentStatus,
+            @Param("resultStatus") DeviceEnums.CommandStatus resultStatus
     );
 }
