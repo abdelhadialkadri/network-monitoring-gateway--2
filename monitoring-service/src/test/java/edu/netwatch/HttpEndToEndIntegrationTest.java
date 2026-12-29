@@ -157,12 +157,92 @@ class HttpEndToEndIntegrationTest {
         assertEquals(Set.of("status", "error", "message", "path", "timestamp"), fields);
     }
 
+    @Test
+    void invalidDeviceIdsAreRejectedAndNotStoredOverRealHttp() throws Exception {
+        HttpResponse<String> login = post(
+                "/api/auth/login",
+                "{\"username\":\"operator\",\"password\":\"operator123\"}",
+                null
+        );
+        assertEquals(200, login.statusCode());
+        String operatorToken = objectMapper.readTree(login.body()).get("token").asText();
+
+        for (String invalidId : new String[]{"my node", "a/b"}) {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                HttpResponse<String> response = post(
+                        "/api/device/register",
+                        "{\"deviceId\":\"" + invalidId + "\",\"name\":\"Invalid Node\"}",
+                        null
+                );
+                assertEquals(400, response.statusCode(),
+                        "Expected 400 for '" + invalidId + "' on attempt " + attempt);
+                JsonNode body = objectMapper.readTree(response.body());
+                assertEquals(400, body.get("status").asInt());
+                assertEquals("Bad Request", body.get("error").asText());
+                assertEquals("/api/device/register", body.get("path").asText());
+                assertNotNull(body.get("message"));
+                assertNotNull(body.get("timestamp"));
+            }
+        }
+
+        HttpResponse<String> devicesResponse = get("/api/devices", operatorToken);
+        assertEquals(200, devicesResponse.statusCode());
+        for (JsonNode device : objectMapper.readTree(devicesResponse.body())) {
+            String id = device.get("id").asText();
+            assertFalse("my node".equals(id));
+            assertFalse("a/b".equals(id));
+        }
+
+        HttpResponse<String> valid = post(
+                "/api/device/register",
+                "{\"deviceId\":\"NODE-001\",\"name\":\"Valid Node\"}",
+                null
+        );
+        assertEquals(201, valid.statusCode());
+        assertEquals("/api/devices/NODE-001",
+                valid.headers().firstValue("Location").orElse(null));
+    }
+
+    @Test
+    void notAcceptableReturns406CommonErrorJson() throws Exception {
+        HttpResponse<String> login = post(
+                "/api/auth/login",
+                "{\"username\":\"operator\",\"password\":\"operator123\"}",
+                null
+        );
+        assertEquals(200, login.statusCode());
+        String operatorToken = objectMapper.readTree(login.body()).get("token").asText();
+
+        HttpResponse<String> response = getWithAccept("/api/stats", operatorToken, "application/xml");
+        assertEquals(406, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("")
+                        .startsWith("application/json"),
+                "Expected JSON content type, got " + response.headers().firstValue("Content-Type"));
+        JsonNode body = objectMapper.readTree(response.body());
+        assertEquals(406, body.get("status").asInt());
+        assertEquals("Not Acceptable", body.get("error").asText());
+        assertNotNull(body.get("message"));
+        assertEquals("/api/stats", body.get("path").asText());
+        assertNotNull(body.get("timestamp"));
+        Set<String> fields = new java.util.HashSet<>();
+        body.fieldNames().forEachRemaining(fields::add);
+        assertEquals(Set.of("status", "error", "message", "path", "timestamp"), fields);
+    }
+
     private HttpResponse<String> get(String path, String bearerToken) throws Exception {
+        return getWithAccept(path, bearerToken, null);
+    }
+
+    private HttpResponse<String> getWithAccept(String path, String bearerToken, String accept)
+            throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create("http://127.0.0.1:" + port + path))
                 .GET();
         if (bearerToken != null) {
             builder.header("Authorization", "Bearer " + bearerToken);
+        }
+        if (accept != null) {
+            builder.header("Accept", accept);
         }
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }

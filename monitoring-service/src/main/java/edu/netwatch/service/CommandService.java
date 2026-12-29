@@ -68,18 +68,18 @@ public class CommandService {
 
     @Transactional
     public Optional<CommandNextResponse> claimNextCommand(String deviceId) {
-        Device device = presenceService.touch(deviceId);
-
+        presenceService.touch(deviceId);
         int claimed = deviceRepository.claimNextCommandAtomic(
                 deviceId,
                 CommandStatus.PENDING,
                 CommandStatus.SENT
         );
-
-        if (claimed == 0 || device.getCommandId() == null || device.getCommandType() == null) {
+        if (claimed == 0) {
             return Optional.empty();
         }
-
+        // Fresh read: the bulk update cleared the persistence context and holds the row lock.
+        Device device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Device not found: " + deviceId));
         return Optional.of(new CommandNextResponse(
                 device.getCommandId(),
                 device.getCommandType().name()

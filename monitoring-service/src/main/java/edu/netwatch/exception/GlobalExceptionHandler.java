@@ -9,10 +9,12 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -124,6 +126,17 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported media type", request);
     }
 
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<ErrorResponse> handleNotAcceptable(
+            HttpMediaTypeNotAcceptableException ex,
+            HttpServletRequest request
+    ) {
+        ErrorResponse body = errorBody(HttpStatus.NOT_ACCEPTABLE, "No acceptable representation", request);
+        return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(
             Exception ex,
@@ -138,13 +151,20 @@ public class GlobalExceptionHandler {
             String message,
             HttpServletRequest request
     ) {
-        ErrorResponse body = new ErrorResponse(
+        return ResponseEntity.status(status).body(errorBody(status, message, request));
+    }
+
+    private ErrorResponse errorBody(
+            HttpStatus status,
+            String message,
+            HttpServletRequest request
+    ) {
+        return new ErrorResponse(
                 status.value(),
                 status.getReasonPhrase(),
                 message,
                 request.getRequestURI(),
                 Instant.now().toString()
         );
-        return ResponseEntity.status(status).body(body);
     }
 }

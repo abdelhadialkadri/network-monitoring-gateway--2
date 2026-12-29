@@ -20,7 +20,8 @@ class AlertRulesTest {
                 memThreshold,
                 500L,
                 100,
-                500
+                500,
+                100
         );
         return new AlertRules(props);
     }

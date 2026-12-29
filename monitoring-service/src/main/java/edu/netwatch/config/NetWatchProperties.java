@@ -11,5 +11,6 @@ public record NetWatchProperties(
         double memoryThreshold,
         long slowMs,
         int maxBatchSize,
-        int maxHistoryLimit
+        int maxHistoryLimit,
+        int defaultHistoryLimit
 ) {}

@@ -24,7 +24,8 @@ class TimingAspectTest {
                 90.0,
                 slowMs,
                 100,
-                1000
+                1000,
+                100
         );
         AspectJProxyFactory factory = new AspectJProxyFactory(new TimingProbe());
         factory.setProxyTargetClass(true);

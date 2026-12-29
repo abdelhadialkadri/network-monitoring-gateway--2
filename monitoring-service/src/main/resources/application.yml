@@ -13,6 +13,8 @@ spring:
     url: jdbc:h2:file:./data/netwatch;AUTO_SERVER=TRUE;LOCK_TIMEOUT=10000
     username: sa
     password: ${DB_PASSWORD:}
+    hikari:
+      exception-override-class-name: edu.netwatch.config.H2EvictOverride
   jpa:
     hibernate:
       ddl-auto: update
@@ -31,6 +33,7 @@ netwatch:
   slow-ms: 200
   max-batch-size: 100
   max-history-limit: 1000
+  default-history-limit: 100
   jwt:
     secret: change-me-at-least-32-bytes-long-secret
     expires-in: 1h
