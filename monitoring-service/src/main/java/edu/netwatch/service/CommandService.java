@@ -1,4 +1,4 @@
-package edu.netwatch.service;
+﻿package edu.netwatch.service;
 
 import edu.netwatch.dto.CommandDtos;
 import edu.netwatch.exception.ApiExceptions;
@@ -63,17 +63,20 @@ public class CommandService {
 
     @Transactional
     public Optional<CommandDtos.NextResponse> claimNextCommand(String deviceId) {
-        Device device = presenceService.touch(deviceId);
+        presenceService.touch(deviceId);
 
         int claimed = deviceRepository.claimNextCommandAtomic(
                 deviceId,
                 DeviceEnums.CommandStatus.PENDING,
                 DeviceEnums.CommandStatus.SENT
         );
-
-        if (claimed == 0 || device.getCommandId() == null || device.getCommandType() == null) {
+        if (claimed == 0) {
             return Optional.empty();
         }
+
+        // Fresh read: bulk update may clear/invalidate the persistence context.
+        Device device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new ApiExceptions.ResourceNotFoundException("Device not found: " + deviceId));
 
         return Optional.of(new CommandDtos.NextResponse(
                 device.getCommandId(),

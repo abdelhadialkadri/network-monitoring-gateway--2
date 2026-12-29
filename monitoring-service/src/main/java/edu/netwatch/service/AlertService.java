@@ -50,7 +50,7 @@ public class AlertService {
             double cpuPercent,
             double memoryPercent
     ) {
-        Instant raisedAt = measuredAt != null ? measuredAt : Instant.now();
+        Instant raisedAt = Instant.now();
         for (AlertRules.TriggeredRule triggered : alertRules.evaluate(cpuPercent, memoryPercent)) {
             createAndPublish(deviceId, triggered.rule(), triggered.value(), raisedAt);
         }

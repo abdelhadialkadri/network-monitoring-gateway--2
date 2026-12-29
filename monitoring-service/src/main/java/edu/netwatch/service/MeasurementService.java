@@ -18,8 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MeasurementService {
 
-    private static final int DEFAULT_HISTORY_LIMIT = 100;
-
     private final MeasurementRepository measurementRepository;
     private final DeviceRepository deviceRepository;
     private final DevicePresenceService presenceService;
@@ -107,7 +105,7 @@ public class MeasurementService {
             throw new IllegalArgumentException("'from' must not be after 'to'");
         }
 
-        int resolvedLimit = limit == null ? DEFAULT_HISTORY_LIMIT : limit;
+        int resolvedLimit = limit == null ? properties.defaultHistoryLimit() : limit;
         if (resolvedLimit <= 0) {
             throw new IllegalArgumentException("'limit' must be greater than 0");
         }

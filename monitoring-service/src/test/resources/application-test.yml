@@ -21,3 +21,4 @@ netwatch:
   slow-ms: 500
   max-batch-size: 100
   max-history-limit: 500
+  default-history-limit: 100

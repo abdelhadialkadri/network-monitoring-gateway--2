@@ -46,8 +46,7 @@ Notes:
   requests were fast and nginx logged no 5xx. The bounds only pace keep-alive connection warm-up;
   at ~330 requests/s steady state needs far fewer than 24 concurrent requests, nothing is dropped
   or retried, and every device still sends 1 sample/s from its own virtual thread. With the guards,
-  all 13 load runs and the availability run in the results below completed with **0 errors
-  (0.00%)**. Simulator error lines on stderr include an `HH:mm:ss` timestamp.
+  all 13 load runs in the results below completed with **0 errors (0.00%)**. Simulator error lines on stderr include an `HH:mm:ss` timestamp.
 
 ## nginx and TLS (Student B)
 
@@ -141,7 +140,7 @@ plain HTTP leg.
 
 ## HTTP and WebSocket API
 
-All application errors use the same JSON body (including 400/401/403/404/405/409/415/500):
+All application errors use the same JSON body (including 400/401/403/404/405/406/409/415/500):
 
 ```json
 {
@@ -177,12 +176,12 @@ the common JSON format.
 | POST | `/api/auth/login` | public | **200** `{token, expiresIn, role}` | 400 missing/blank credentials or malformed JSON; 401 wrong username/password |
 | GET | `/api/devices?status=` | OPERATOR, ADMIN | **200** list (optional status filter) | 400 invalid status; 401; 403 |
 | GET | `/api/devices/{id}` | OPERATOR, ADMIN | **200** detail + latest measurement + current command | 401; 403; 404 |
-| GET | `/api/devices/{id}/measurements?from=&to=&limit=` | OPERATOR, ADMIN | **200** newest first, capped by `max-history-limit` | 400 bad date, `from > to`, `limit <= 0`; 401; 403; 404 |
+| GET | `/api/devices/{id}/measurements?from=&to=&limit=` | OPERATOR, ADMIN | **200** newest first; omitted `limit` uses `default-history-limit` (100), result capped by `max-history-limit` | 400 bad date, `from > to`, `limit <= 0`; 401; 403; 404 |
 | POST | `/api/devices/{id}/commands` | **ADMIN** | **202** `PENDING` command | 400 unsupported command/body; 401; 403 (OPERATOR); 404; 409 command already in progress |
 | DELETE | `/api/devices/{id}` | **ADMIN** | **204** (also deletes its measurements and alerts) | 401; 403; 404 |
 | GET | `/api/alerts?open=true` | OPERATOR, ADMIN | **200** newest first (all, or open only with `open=true`) | 400 invalid `open`; 401; 403 |
 | POST | `/api/alerts/{id}/acknowledge` | OPERATOR, ADMIN | **200** with `acknowledgedBy` = JWT subject | 400 bad ID; 401; 403; 404; 409 already acknowledged or concurrent modification |
-| GET | `/api/stats` | OPERATOR, ADMIN | **200** aggregate counts | 401; 403 |
+| GET | `/api/stats` | OPERATOR, ADMIN | **200** aggregate counts | 401; 403; 406 unsupported `Accept` (returns common JSON error) |
 | GET | `/actuator/health` | public | **200** `UP` (or 503 if down) | - |
 | GET | `/actuator/metrics/**` | OPERATOR, ADMIN | **200** | 401; 403 |
 | GET | `/ws/events?token=<JWT>` | OPERATOR, ADMIN JWT | **101 Switching Protocols** | 401 handshake rejected for missing/invalid/expired token |
@@ -457,6 +456,13 @@ to send a command and gets 403 common JSON (B role rule) -> first acknowledgemen
 `acknowledgedBy=operator` from the JWT subject -> second acknowledgement is 409 common JSON with
 exactly `status`, `error`, `message`, `path`, `timestamp` (A optimistic/conflict handling).
 
+Regression tests added for the review fixes: `HttpEndToEndIntegrationTest` also verifies that
+registering `"my node"` or `"a/b"` returns 400 on both the first and second attempt with nothing
+stored while `NODE-001` still returns 201, and that `GET /api/stats` with
+`Accept: application/xml` returns 406 with `Content-Type: application/json` and the common error
+body; `CommandClaimConcurrencyTest` runs `sendCommand` and `claimNextCommand` concurrently 300
+times and requires every poll to deliver the newly created `commandId`.
+
 ## Experiments, availability and NFR answers
 
 ### Method and environment
@@ -552,18 +558,17 @@ separate hosts and a client/server database, adding instances could scale capaci
 `p50` is the median request: half of all requests finish faster than it, so it describes the
 normal user experience. `p99` is the 99th percentile: 1% of requests are slower than it, so it
 shows how long unlucky users wait during queueing or pauses. In these runs p50 stayed at 6-9 ms
-(one instance), 10-12 ms (two instances) and 13 ms (availability), while p99 moved from 103-641 ms
-to 1,416-1,826 ms and 4,567 ms in the failover run. Averages hide that tail: a few multi-second
-requests are diluted by thousands of fast ones, so an average alone would not reveal the
-overload/pause. The simulator reports p50 and p99 rather than an average for that reason. Note
+(one instance) and 10-12 ms (two instances), while p99 moved from 103-641 ms to 1,416-1,826 ms.
+Averages hide that tail: a few slow requests are diluted by thousands of fast ones, so an
+average alone would not reveal the overload/pause. The simulator reports p50 and p99 rather than an average for that reason. Note
 that server-side interceptor work averaged ~1.77 ms, while client p99 includes connection
 scheduling, retries and end-to-end waiting on the shared host.
 
 ### Errors
 
-For the final results, **every one of the 13 distinct load runs and the availability run had
-0 errors (0.00%)**; simulator stderr was empty, node logs contained no `ERROR`/`Exception` lines,
-and nginx logged no 5xx responses. Earlier during development, 200-device runs produced
+For the final load results, **every one of the 13 distinct load runs had 0 errors (0.00%)**;
+simulator stderr was empty, node logs contained no `ERROR`/`Exception` lines, and nginx logged
+no 5xx responses. Earlier during development, 200-device runs produced
 `HttpTimeoutException`/`HttpConnectTimeoutException` on the client while the server logs still
 showed fast requests and no errors. The cause was the simulator's one shared `HttpClient`:
 200 virtual threads queued first-time TLS handshakes through the JDK's single selector past the
@@ -572,40 +577,74 @@ showed fast requests and no errors. The cause was the simulator's one shared `Ht
 semaphores (see the Device simulator notes). That only paces connection warm-up; it drops
 nothing and retries nothing. After the fix all reported runs completed with 0.00% errors.
 
-### Availability test (NFR-03): kill node A during load
+### Failover fix: node B survives node A being killed
+
+Node A hosts the shared H2 `AUTO_SERVER` database. Before this fix, killing node A could leave
+node B broken: pooled H2 connections still pointed at the dead host (`Database is already closed`,
+error 90121), and Hibernate could read the old H2 `ENUM` columns as ordinals
+(`No enum constant edu.netwatch.model.DeviceStatus.3`), so valid device keys were rejected with
+401 or 500. Two changes fix this:
+
+- `Device.status`, `Device.commandType`, `Device.commandStatus` and `Alert.rule` keep
+  `@Enumerated(EnumType.STRING)` and add `@JdbcTypeCode(SqlTypes.VARCHAR)`, so Hibernate creates
+  `VARCHAR` columns (matching the ERD above) instead of H2 `ENUM` types.
+- `config.H2EvictOverride` is registered as Hikari's
+  `spring.datasource.hikari.exception-override-class-name` and forces the pool to evict
+  connections on H2 error codes 90121, 90067 and 90098, so the next request opens a fresh
+  connection that reconnects to the shared database as the new `AUTO_SERVER` host.
+
+Because the column type changes, the schema must be recreated once: stop all nodes, delete
+`monitoring-service/data/`, then start node A and node B again. `ddl-auto: update` will not convert
+tables that were created earlier with H2 `ENUM` columns.
+
+**Fix verification (not the NFR-03 load experiment).** On a fresh database, node A and then node B
+were started, a device was registered, and heartbeats were sent to node B every ~100 ms while
+node A was killed with a forced process kill. The whole cycle (fresh data, start A, start B,
+register, kill A, keep heartbeating B) was repeated 5 times. In all 5 cycles every heartbeat
+started after the switch returned **204** (29-32 post-kill heartbeats per cycle; the last 10 in
+each cycle were all 204) and node B's health stayed 200. In two cycles one request overlapping the
+kill returned 500/401, but none after the switch did; node B's log showed H2 error 90067
+connections being evicted, with no `No enum constant` or `Database is already closed` errors. The
+NFR-03 table below still has to be filled from a new 200-device simulator run.
+
+### Availability test (NFR-03): kill node A during load — NEEDS RERUN
+
+> **Needs a rerun after the H2 failover fix.** The table must be filled from a new real
+> 200-device, 1 sample/s, 60 s simulator run on the same Windows machine, with both instances
+> behind the committed nginx configuration and node A killed about 20 s into the run. Do not
+> reuse an earlier pre-fix run.
 
 Workload: 200 devices at 1 sample/s for 60 s, two instances behind the committed nginx round
-robin (`max_fails=2 fail_timeout=10s`), Tomcat 200 threads. Node A (PID 42284) was killed at
-`14:13:02`, about 20 s into the run.
+robin (`max_fails=2 fail_timeout=10s`), Tomcat 200 threads. Node A is killed (forced) about 20 s
+into the run.
 
 | Metric | Result |
 |---|---|
-| Simulator requests | 17,219 |
-| Simulator errors | **0 (0.00%)** |
-| Requests/s (whole 60 s) | 286.93 |
-| p50 / p99 | 13 ms / 4,567 ms |
-| Duration | 60.0 s |
-| nginx access-log entries | 17,220 including 1 health check: `200=1`, `201=9,984`, `204=7,235`, `502=0`, `504=0`, other=0 |
-| Failed upstream attempts in nginx `error.log` | 15 `connect() failed`: 11 at `14:13:04`, 1 at `14:13:05`, then single probes at `14:13:18`, `14:13:31`, `14:13:44` |
-| Requests served by node A / node B | node A 2,404 (last at `14:13:02.894`); node B 14,815 total, 12,571 after `14:13:02` (2,404 + 14,815 = 17,219) |
-| Client-visible requests failed during the switch | **0** |
+| Simulator requests | _to be filled from new run_ |
+| Simulator errors | _to be filled from new run_ |
+| Requests/s (whole 60 s) | _to be filled from new run_ |
+| p50 / p99 | _to be filled from new run_ |
+| Duration | _to be filled from new run_ |
+| nginx access-log entries / status counts (including 502/504) | _to be filled from new run_ |
+| Failed upstream attempts in nginx `error.log` | _to be filled from new run_ |
+| Requests served by node A / node B | _to be filled from new run_ |
+| Client-visible requests failed during the switch | _to be filled from new run_ |
 
-**What happened and how nginx detected it.** nginx round-robins requests to both `127.0.0.1:8081`
-and `127.0.0.1:8082`. After node A was killed, connections to 8081 were refused (`connect() failed
+**How nginx detects the failed instance.** nginx round-robins requests to both `127.0.0.1:8081`
+and `127.0.0.1:8082`. After node A is killed, connections to 8081 are refused (`connect() failed
 (10061: No connection could be made because the target machine actively refused it)`). The
 open-source nginx uses **passive health checks** driven by real traffic, not `/actuator/health`
 (active health checks require NGINX Plus). Each failed connection counts toward `max_fails=2`
 within `fail_timeout=10s`; when the threshold is reached nginx logs `upstream server temporarily
 disabled` and sends traffic only to 8082 for the next 10 s. Because the default
-`proxy_next_upstream error timeout` includes upstream connection errors, all 15 failed attempts
-to 8081 happened before the request was sent and nginx retried the next upstream (8082)
-internally, so clients saw no 502/504 and the simulator recorded 0 errors. Every 10 s nginx
-probes the disabled server again: the single failures at `14:13:18`, `:31` and `:44` are those
-probes hitting the dead port, each followed by another 10 s disable. Node B completed the load
-and shutdown disconnects. The switch shows up only as the tail-latency spike (p99 4,567 ms and a
-brief gap in completions around `14:13:03-06`) and a lower whole-run request count/rate; the
-median stayed at 13 ms and no request failed from the client's point of view. This is why a second
-instance helps availability even though it did not improve throughput in Experiment 3.
+`proxy_next_upstream error timeout` includes upstream connection errors, failed attempts to 8081
+that happen before the request is sent are retried on the next upstream (8082) internally, so the
+client may see no 502/504. Every 10 s nginx probes the disabled server again; if it is still down,
+that single failure is followed by another 10 s disable. Node B completes the load and shutdown
+disconnects. The new run should record whether any requests surface as errors, the failed upstream
+attempts in `nginx/logs/error.log`, the per-node request counts and any tail-latency change during
+the switch. This is why a second instance helps availability even though it did not improve
+throughput in Experiment 3.
 
 ### NFR answers and remaining interview checks
 
@@ -625,13 +664,15 @@ instance helps availability even though it did not improve throughput in Experim
   -> **200**), a token issued by node B was accepted by node A (**200**), and a request without a
   token to node B returned **401** with the common JSON error body (`status`, `error`, `message`,
   `path`, `timestamp`). Either node can therefore authenticate an operator.
-- **NFR-03 (availability):** see the availability test above. Answer for nginx detection:
-  passive upstream failure accounting with `max_fails=2 fail_timeout=10s`, not `/actuator/health`;
-  failed connect attempts were retried internally to the live instance, so 0 client-visible
-  errors and 0 failures during the switch.
+- **NFR-03 (availability):** the results table **needs a rerun** after the shared-H2 failover fix
+  and is left for the team to fill from a new 200-device simulator run (see the availability
+  section above). Answer for nginx detection: passive upstream failure accounting with
+  `max_fails=2 fail_timeout=10s`, not `/actuator/health`; failed connection attempts before a
+  request is sent are retried on the surviving instance through `proxy_next_upstream`. The fix
+  itself is documented under "Failover fix: node B survives node A being killed".
 - **NFR-04 (observability):** `/actuator/health` returned **200** `{"status":"UP"}` on both node A
   and node B; `/actuator/metrics/jvm.memory.used` without a token returned **401**, and with the
-  operator JWT returned **200** with JVM memory data. For the combined FR-11 demo, node A was
+  operator JWT returned **200** with JVM memory data. For the combined NFR-04 demo, node A was
   started with `--netwatch.slow-ms=0` so service calls above 0 ms log a `TimingAspect` warning: a
   `GET /api/stats` through nginx returned **200** with `X-Response-Time: 23ms`, and the same
   request's node A log (thread `exec-8`, `14:15:15.934`/`.936`) contains both
@@ -694,7 +735,7 @@ cd ..\device-simulator
 mvnw.cmd clean package
 ```
 
-- `monitoring-service`: **45 tests run, 0 failures, 0 errors, 0 skipped** — `BUILD SUCCESS`.
+- `monitoring-service`: **48 tests run, 0 failures, 0 errors, 0 skipped** — `BUILD SUCCESS`.
 - `device-simulator`: **18 tests run, 0 failures, 0 errors, 0 skipped** — `BUILD SUCCESS`.
-- Total: **63 automated tests**, all passing. The build must not be run while node/simulator
+- Total: **66 automated tests**, all passing. The build must not be run while node/simulator
   processes are still running and holding `target/` jars or ports; stop them first.

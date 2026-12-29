@@ -8,6 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "device")
@@ -25,6 +27,7 @@ public class Device {
     private String apiKeyHash;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 32)
     private DeviceEnums.DeviceStatus status;
 
@@ -38,10 +41,12 @@ public class Device {
     private Long commandId;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "command_type", length = 32)
     private DeviceEnums.CommandType commandType;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "command_status", length = 32)
     private DeviceEnums.CommandStatus commandStatus;
 

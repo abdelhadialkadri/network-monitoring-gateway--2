@@ -1,4 +1,4 @@
-package edu.netwatch.config;
+﻿package edu.netwatch.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -11,5 +11,6 @@ public record NetWatchProperties(
         double memoryThreshold,
         long slowMs,
         int maxBatchSize,
-        int maxHistoryLimit
+        int maxHistoryLimit,
+        int defaultHistoryLimit
 ) {}
