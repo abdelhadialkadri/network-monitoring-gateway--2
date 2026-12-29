@@ -2,11 +2,8 @@ package edu.netwatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import edu.netwatch.dto.CommandNextResponse;
-import edu.netwatch.dto.CommandRequest;
-import edu.netwatch.dto.CommandResponse;
-import edu.netwatch.dto.CommandResultRequest;
-import edu.netwatch.dto.RegisterDeviceRequest;
+import edu.netwatch.dto.CommandDtos;
+import edu.netwatch.dto.DeviceDtos;
 import edu.netwatch.service.CommandService;
 import edu.netwatch.service.DeviceService;
 import java.util.Optional;
@@ -33,25 +30,25 @@ class CommandClaimConcurrencyTest {
     @Test
     void concurrentSendAndClaimAlwaysDeliversNewlyCreatedCommandId() throws Exception {
         String deviceId = "cmd-race-" + UUID.randomUUID().toString().substring(0, 8);
-        deviceService.register(new RegisterDeviceRequest(deviceId, "Command race node"));
+        deviceService.register(new DeviceDtos.RegisterRequest(deviceId, "Command race node"));
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
             for (int i = 0; i < ITERATIONS; i++) {
                 CyclicBarrier barrier = new CyclicBarrier(2);
-                Future<CommandResponse> sendFuture = executor.submit(() -> {
+                Future<CommandDtos.Response> sendFuture = executor.submit(() -> {
                     barrier.await(5, TimeUnit.SECONDS);
-                    return commandService.sendCommand(deviceId, new CommandRequest("GET_STATUS"));
+                    return commandService.sendCommand(deviceId, new CommandDtos.CreateRequest("GET_STATUS"));
                 });
-                Future<Optional<CommandNextResponse>> claimFuture = executor.submit(() -> {
+                Future<Optional<CommandDtos.NextResponse>> claimFuture = executor.submit(() -> {
                     barrier.await(5, TimeUnit.SECONDS);
                     return commandService.claimNextCommand(deviceId);
                 });
 
-                CommandResponse sent = sendFuture.get(10, TimeUnit.SECONDS);
-                Optional<CommandNextResponse> claimed = claimFuture.get(10, TimeUnit.SECONDS);
+                CommandDtos.Response sent = sendFuture.get(10, TimeUnit.SECONDS);
+                Optional<CommandDtos.NextResponse> claimed = claimFuture.get(10, TimeUnit.SECONDS);
                 final int iteration = i;
                 final long sentCommandId = sent.commandId();
-                CommandNextResponse delivered = claimed.orElseGet(() ->
+                CommandDtos.NextResponse delivered = claimed.orElseGet(() ->
                         commandService.claimNextCommand(deviceId)
                                 .orElseThrow(() -> new AssertionError(
                                         "Command " + sentCommandId
@@ -62,7 +59,7 @@ class CommandClaimConcurrencyTest {
                 assertEquals("GET_STATUS", delivered.command());
 
                 commandService.reportResult(
-                        deviceId, sentCommandId, new CommandResultRequest("SUCCESS"));
+                        deviceId, sentCommandId, new CommandDtos.ResultRequest("SUCCESS"));
             }
         } finally {
             executor.shutdownNow();

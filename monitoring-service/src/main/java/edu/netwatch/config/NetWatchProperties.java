@@ -1,4 +1,4 @@
-﻿package edu.netwatch.config;
+package edu.netwatch.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

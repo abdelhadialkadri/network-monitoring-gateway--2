@@ -1,87 +1,28 @@
 package edu.netwatch.service;
-
 import edu.netwatch.exception.ApiExceptions;
 import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
-
-
 import java.security.SecureRandom;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import java.util.Base64;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.CommandDtos;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.DeviceDtos;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.dto.MeasurementDtos;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Device;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.model.Measurement;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.AlertRepository;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.DeviceRepository;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.repository.MeasurementRepository;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import edu.netwatch.security.ApiKeyHasher;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import java.time.Instant;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import java.util.List;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import java.util.Locale;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
+import java.util.regex.Pattern;
 import org.springframework.context.ApplicationEventPublisher;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import org.springframework.dao.DataIntegrityViolationException;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import org.springframework.stereotype.Service;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
 import org.springframework.transaction.annotation.Transactional;
-import edu.netwatch.model.DeviceEnums;
-import edu.netwatch.service.event.MonitoringEvents;
-import edu.netwatch.model.DeviceEnums;
-
 @Service
+
 public class DeviceService {
 
     private final DeviceRepository deviceRepository;
@@ -92,6 +33,7 @@ public class DeviceService {
     private final ApplicationEventPublisher eventPublisher;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Base64.Encoder URL_SAFE_NO_PAD = Base64.getUrlEncoder().withoutPadding();
+    private static final Pattern VALID_DEVICE_ID = Pattern.compile("^[A-Za-z0-9._-]+$");
     public DeviceService(
             DeviceRepository deviceRepository,
             MeasurementRepository measurementRepository,
@@ -110,7 +52,10 @@ public class DeviceService {
 
     @Transactional
     public DeviceDtos.RegisterResponse register(DeviceDtos.RegisterRequest request) {
-        String deviceId = request.deviceId().trim();
+        String deviceId = request.deviceId() == null ? "" : request.deviceId().trim();
+        if (deviceId.isEmpty() || !VALID_DEVICE_ID.matcher(deviceId).matches()) {
+            throw new IllegalArgumentException("Invalid deviceId: " + deviceId);
+        }
         if (deviceRepository.existsById(deviceId)) {
             throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
         }
