@@ -3,147 +3,691 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>NetWatch Live</title>
+    <title>NetWatch · Live Operations Console</title>
     <style>
         :root {
             color-scheme: dark;
-            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            --bg: #070b14;
+            --surface: #0e1626;
+            --surface-2: #131e33;
+            --surface-3: #18253d;
+            --line: rgba(148, 163, 184, 0.14);
+            --line-strong: rgba(148, 163, 184, 0.26);
+            --text: #e8eef9;
+            --muted: #94a3b8;
+            --dim: #64748b;
+            --accent: #38bdf8;
+            --accent-strong: #0ea5e9;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --rose: #fb7185;
+            --violet: #a78bfa;
+            --radius: 14px;
+            --shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+            --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+            --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         }
+
+        * { box-sizing: border-box; }
+
+        html, body { min-height: 100%; }
+
         body {
             margin: 0;
-            background: #0f172a;
-            color: #e2e8f0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
         }
-        main {
-            max-width: 900px;
+
+        /* Subtle technical grid + ambient glow, purely decorative. */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background:
+                radial-gradient(900px 500px at 18% -10%, rgba(14, 165, 233, 0.13), transparent 65%),
+                radial-gradient(700px 420px at 95% 5%, rgba(99, 102, 241, 0.09), transparent 65%),
+                linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+            background-size: auto, auto, 40px 40px, 40px 40px;
+        }
+
+        .hidden { display: none !important; }
+
+        /* ---------- Top bar ---------- */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            backdrop-filter: blur(14px);
+            background: rgba(7, 11, 20, 0.82);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .topbar-inner {
+            max-width: 1200px;
             margin: 0 auto;
-            padding: 24px 16px 48px;
+            padding: 0 24px;
+            height: 68px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
         }
-        h1 {
-            margin: 0 0 4px;
-            font-size: 1.6rem;
-        }
-        .subtitle {
-            margin: 0 0 20px;
-            color: #94a3b8;
-            font-size: 0.9rem;
-        }
-        .panel {
-            background: #1e293b;
-            border: 1px solid #334155;
+
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+        .brand-mark {
+            width: 36px;
+            height: 36px;
             border-radius: 10px;
-            padding: 16px;
-            margin-bottom: 16px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.08));
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            flex: 0 0 auto;
         }
-        form {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: end;
+
+        .brand-mark svg { width: 20px; height: 20px; color: var(--accent); }
+
+        .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+        .brand-name {
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.16em;
+            color: #f8fafc;
         }
-        label {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            font-size: 0.85rem;
+        .brand-sub {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.2em;
+            color: var(--dim);
+            margin-top: 3px;
+        }
+
+        .topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+
+        .badge-tls {
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            color: #bae6fd;
+            background: rgba(14, 165, 233, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            padding: 5px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .conn-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--line-strong);
+            background: var(--surface-2);
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .conn-pill .dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--dim);
+        }
+
+        .conn-pill.live { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.35); background: rgba(16, 185, 129, 0.12); }
+        .conn-pill.live .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.16); animation: pulse 2s infinite; }
+        .conn-pill.connecting { color: #fde68a; border-color: rgba(251, 191, 36, 0.35); background: rgba(245, 158, 11, 0.1); }
+        .conn-pill.connecting .dot { background: var(--amber); animation: pulse 1.2s infinite; }
+        .conn-pill.error { color: #fecdd3; border-color: rgba(251, 113, 133, 0.35); background: rgba(244, 63, 94, 0.12); }
+        .conn-pill.error .dot { background: var(--rose); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+
+        .identity { display: flex; align-items: center; gap: 9px; padding-left: 12px; border-left: 1px solid var(--line); }
+        .avatar {
+            width: 30px; height: 30px; border-radius: 8px;
+            display: grid; place-items: center;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.06em;
+            background: linear-gradient(145deg, #1e3a5f, #1b2b47);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            color: #bae6fd;
+        }
+        .identity-meta { display: flex; flex-direction: column; line-height: 1.2; }
+        .identity-meta strong { font-size: 12px; font-weight: 700; }
+        .identity-meta small { font-size: 10px; letter-spacing: 0.12em; color: var(--dim); font-weight: 700; }
+
+        /* ---------- Layout ---------- */
+        .shell { max-width: 1200px; margin: 0 auto; padding: 32px 24px 56px; }
+
+        .card {
+            background: linear-gradient(180deg, rgba(19, 30, 51, 0.78), rgba(14, 22, 38, 0.92));
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+
+        /* ---------- Sign-in view ---------- */
+        .auth-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 32px;
+            align-items: center;
+            min-height: calc(100vh - 180px);
+        }
+
+        .eyebrow {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 11px; font-weight: 800; letter-spacing: 0.22em;
+            color: var(--accent); text-transform: uppercase;
+            margin-bottom: 18px;
+        }
+        .eyebrow-line { width: 26px; height: 2px; background: var(--accent); border-radius: 2px; }
+
+        .auth-intro h1 {
+            margin: 0 0 18px;
+            font-size: clamp(32px, 4vw, 48px);
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            font-weight: 800;
+        }
+        .auth-intro h1 .accent {
+            background: linear-gradient(90deg, #7dd3fc, #38bdf8 55%, #818cf8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .auth-intro > p {
+            color: var(--muted);
+            font-size: 15px;
+            max-width: 52ch;
+            margin: 0 0 28px;
+        }
+
+        .feature-list { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 12px; }
+        .feature-list li { display: flex; align-items: center; gap: 11px; color: #cbd5e1; font-size: 13px; }
+        .feature-icon {
+            width: 26px; height: 26px; border-radius: 7px; flex: 0 0 auto;
+            display: grid; place-items: center;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            color: var(--accent);
+            font-size: 13px;
+        }
+        .endpoint-chip {
+            display: inline-flex; align-items: center; gap: 10px;
+            padding: 9px 14px; border-radius: 10px;
+            background: rgba(7, 11, 20, 0.7);
+            border: 1px solid var(--line);
+            font-family: var(--mono); font-size: 12px; color: var(--muted);
+            max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .endpoint-chip .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+
+        .auth-card { padding: 28px; }
+        .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+        .card-head h2 { margin: 0; font-size: 18px; font-weight: 750; letter-spacing: -0.01em; }
+        .lock-icon { color: var(--dim); display: grid; place-items: center; }
+        .lock-icon svg { width: 18px; height: 18px; }
+        .card-desc { margin: -12px 0 22px; color: var(--muted); font-size: 13px; }
+
+        .field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 16px; }
+        .field label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #cbd5e1; }
+        .input-wrap { position: relative; }
+        .input-wrap svg {
+            position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+            width: 16px; height: 16px; color: var(--dim); pointer-events: none;
+        }
+        input[type="text"], input[type="password"], input[type="search"] {
+            width: 100%;
+            background: #0a1120;
+            border: 1px solid var(--line-strong);
+            border-radius: 9px;
+            color: var(--text);
+            padding: 11px 13px;
+            font-family: inherit;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .input-wrap input { padding-left: 38px; }
+        input::placeholder { color: #55657e; }
+        input:focus { border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12); }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            padding: 11px 16px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.15s, border-color 0.15s, color 0.15s;
+            white-space: nowrap;
+        }
+        .btn:active:not(:disabled) { transform: translateY(1px); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-primary {
+            width: 100%;
+            background: linear-gradient(180deg, #0ea5e9, #0284c7);
+            color: #fff;
+            box-shadow: 0 8px 22px rgba(14, 165, 233, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #38bdf8, #0ea5e9); }
+        .btn-ghost {
+            background: rgba(148, 163, 184, 0.07);
+            border-color: var(--line);
+            color: #cbd5e1;
+            padding: 8px 12px;
+            font-size: 12px;
+        }
+        .btn-ghost:hover:not(:disabled) { background: rgba(148, 163, 184, 0.14); border-color: var(--line-strong); color: #f8fafc; }
+        .btn-ghost.active { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+
+        .status-line {
+            margin: 16px 0 0;
+            min-height: 20px;
+            font-size: 12px;
+            color: var(--muted);
+            display: flex; align-items: center; gap: 8px;
+            word-break: break-word;
+        }
+        .status-line::before {
+            content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); flex: 0 0 auto;
+        }
+        .status-line.connected { color: #a7f3d0; }
+        .status-line.connected::before { background: var(--green); }
+        .status-line.error { color: #fda4af; }
+        .status-line.error::before { background: var(--rose); }
+        .status-line.busy { color: #fde68a; }
+        .status-line.busy::before { background: var(--amber); }
+
+        .form-foot {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+            font-size: 11px;
+            color: var(--dim);
+            display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+        }
+        .form-foot code { font-family: var(--mono); color: #94a3b8; }
+
+        /* ---------- Dashboard ---------- */
+        .dashboard-head {
+            display: flex; align-items: flex-end; justify-content: space-between;
+            gap: 16px; flex-wrap: wrap; margin-bottom: 20px;
+        }
+        .dashboard-head h1 { margin: 0 0 4px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+        .dashboard-head p { margin: 0; color: var(--muted); font-size: 13px; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+        .kpi {
+            padding: 16px 18px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, rgba(19, 30, 51, 0.8), rgba(14, 22, 38, 0.9));
+            border: 1px solid var(--line);
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi::after {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+            background: var(--kpi-accent, var(--accent)); opacity: 0.85;
+        }
+        .kpi-label {
+            font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+            color: var(--muted); margin-bottom: 8px;
+        }
+        .kpi-value {
+            font-size: 30px; font-weight: 800; line-height: 1;
+            font-variant-numeric: tabular-nums; letter-spacing: -0.03em;
+        }
+        .kpi-meta { margin-top: 6px; font-size: 11px; color: var(--dim); }
+        .kpi.alerts { --kpi-accent: var(--rose); }
+        .kpi.status { --kpi-accent: var(--amber); }
+        .kpi.commands { --kpi-accent: var(--violet); }
+
+        /* ---------- Feed ---------- */
+        .feed-card { overflow: hidden; }
+        .feed-head {
+            padding: 18px 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 14px; flex-wrap: wrap;
+            border-bottom: 1px solid var(--line);
+        }
+        .feed-head h2 { margin: 0; font-size: 16px; font-weight: 750; }
+        .feed-head p { margin: 3px 0 0; font-size: 12px; color: var(--dim); }
+        .feed-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .toolbar {
+            padding: 12px 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 14px; flex-wrap: wrap;
+            border-bottom: 1px solid var(--line);
+            background: rgba(7, 11, 20, 0.35);
+        }
+        .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tab {
+            display: inline-flex; align-items: center; gap: 7px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font-family: inherit; font-size: 12px; font-weight: 700;
+            cursor: pointer;
+        }
+        .tab:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); }
+        .tab.active {
+            background: rgba(56, 189, 248, 0.12);
+            border-color: rgba(56, 189, 248, 0.3);
+            color: #bae6fd;
+        }
+        .tab .count {
+            font-family: var(--mono); font-size: 11px;
+            color: var(--dim); background: rgba(148, 163, 184, 0.1);
+            padding: 1px 6px; border-radius: 5px;
+        }
+        .tab.active .count { color: #bae6fd; background: rgba(56, 189, 248, 0.18); }
+
+        .search { position: relative; flex: 0 1 260px; min-width: 180px; }
+        .search svg {
+            position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+            width: 14px; height: 14px; color: var(--dim); pointer-events: none;
+        }
+        .search input { padding: 8px 11px 8px 32px; font-size: 12px; }
+
+        .feed-scroll { max-height: min(60vh, 640px); overflow-y: auto; scrollbar-color: #334155 transparent; }
+        .events { list-style: none; margin: 0; padding: 0; }
+        .events:empty { display: none; }
+
+        .event {
+            position: relative;
+            display: grid;
+            grid-template-columns: 4px 1fr;
+            padding: 14px 20px 14px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+            animation: slide-in 0.22s ease-out;
+        }
+        .event:last-child { border-bottom: 0; }
+        .event:hover { background: rgba(148, 163, 184, 0.035); }
+        .event-rail { background: var(--ev-color, var(--accent)); border-radius: 0 3px 3px 0; opacity: 0.9; }
+        .event.alert { --ev-color: var(--rose); }
+        .event.status { --ev-color: var(--amber); }
+        .event.command { --ev-color: var(--violet); }
+        .event.other { --ev-color: var(--accent); }
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .event-body { padding-left: 16px; min-width: 0; }
+        .event-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+        .type-badge {
+            font-family: var(--mono);
+            font-size: 10px; font-weight: 700; letter-spacing: 0.06em;
+            padding: 3px 8px; border-radius: 5px;
+            color: var(--ev-color, var(--accent));
+            background: color-mix(in srgb, var(--ev-color, var(--accent)) 12%, transparent);
+            border: 1px solid color-mix(in srgb, var(--ev-color, var(--accent)) 30%, transparent);
+        }
+        .device-tag {
+            font-family: var(--mono); font-size: 12px; font-weight: 700;
+            color: #e2e8f0;
+            background: rgba(148, 163, 184, 0.1);
+            border: 1px solid var(--line);
+            padding: 2px 8px; border-radius: 5px;
+        }
+        .event-time {
+            margin-left: auto;
+            font-family: var(--mono); font-size: 11px; color: var(--dim);
+            font-variant-numeric: tabular-nums;
+        }
+        .event-detail {
+            margin-top: 7px;
+            font-size: 13px; color: #cbd5e1;
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .detail-label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+        .detail-value { font-family: var(--mono); font-size: 12px; color: #f1f5f9; }
+        .pill {
+            font-family: var(--mono); font-size: 11px; font-weight: 700;
+            padding: 2px 7px; border-radius: 5px;
+            border: 1px solid var(--line-strong);
             color: #cbd5e1;
         }
-        input {
-            background: #0f172a;
-            border: 1px solid #475569;
+        .pill.online, .pill.success { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.35); background: rgba(16, 185, 129, 0.1); }
+        .pill.offline, .pill.failed { color: #fda4af; border-color: rgba(251, 113, 133, 0.35); background: rgba(244, 63, 94, 0.1); }
+        .pill.disconnected { color: #fde68a; border-color: rgba(251, 191, 36, 0.35); background: rgba(245, 158, 11, 0.1); }
+        .arrow { color: var(--dim); font-family: var(--mono); }
+        .event-json {
+            margin-top: 8px;
+            font-family: var(--mono); font-size: 11px; line-height: 1.5;
+            color: var(--dim);
+            background: rgba(7, 11, 20, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.08);
             border-radius: 6px;
-            color: #f8fafc;
-            padding: 8px 10px;
-            min-width: 180px;
-        }
-        button {
-            background: #2563eb;
-            border: 0;
-            border-radius: 6px;
-            color: #fff;
-            cursor: pointer;
-            padding: 9px 16px;
-            font-weight: 600;
-        }
-        button:disabled {
-            cursor: default;
-            opacity: 0.6;
-        }
-        #status {
-            margin: 12px 0 0;
-            font-size: 0.9rem;
-            color: #94a3b8;
+            padding: 6px 9px;
             word-break: break-word;
         }
-        #status.error {
-            color: #fca5a5;
+
+        .empty-state {
+            padding: 64px 24px;
+            text-align: center;
+            color: var(--dim);
         }
-        #status.connected {
-            color: #86efac;
+        .empty-icon {
+            width: 52px; height: 52px; margin: 0 auto 16px;
+            border-radius: 14px;
+            display: grid; place-items: center;
+            background: rgba(56, 189, 248, 0.08);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            color: var(--accent);
         }
-        #event-count {
-            color: #94a3b8;
-            font-weight: 400;
-            font-size: 0.9rem;
+        .empty-icon svg { width: 24px; height: 24px; }
+        .empty-state h3 { margin: 0 0 6px; font-size: 15px; color: #cbd5e1; font-weight: 700; }
+        .empty-state p { margin: 0; font-size: 13px; }
+
+        .feed-foot {
+            padding: 11px 20px;
+            border-top: 1px solid var(--line);
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap;
+            background: rgba(7, 11, 20, 0.35);
+            font-size: 11px; color: var(--dim);
+            font-family: var(--mono);
         }
-        #events {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+        .feed-foot .status-line { margin: 0; font-family: var(--sans); font-size: 12px; }
+
+        @media (max-width: 900px) {
+            .auth-grid { grid-template-columns: 1fr; min-height: auto; gap: 24px; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
         }
-        #events li {
-            background: #0f172a;
-            border: 1px solid #334155;
-            border-left: 4px solid #38bdf8;
-            border-radius: 6px;
-            padding: 10px 12px;
-            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-            font-size: 0.85rem;
-            white-space: pre-wrap;
-            word-break: break-word;
+        @media (max-width: 600px) {
+            .topbar-inner { padding: 0 14px; }
+            .badge-tls, .identity-meta { display: none; }
+            .identity { padding-left: 0; border-left: 0; }
+            .shell { padding: 20px 14px 40px; }
+            .auth-card { padding: 20px; }
+            .kpi-grid { gap: 10px; }
+            .kpi-value { font-size: 24px; }
+            .event { padding-right: 14px; }
+            .event-time { margin-left: 0; width: 100%; }
         }
-        #events li .time {
-            color: #94a3b8;
-            display: block;
-            font-family: system-ui, sans-serif;
-            font-size: 0.75rem;
-            margin-bottom: 4px;
-        }
-        #events .empty {
-            border-left-color: #475569;
-            color: #94a3b8;
-            font-family: system-ui, sans-serif;
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
         }
     </style>
 </head>
 <body>
-<main>
-    <h1>NetWatch Live</h1>
-    <p class="subtitle">Log in as an operator or admin to watch live device, alert and command events.</p>
+<header class="topbar">
+    <div class="topbar-inner">
+        <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12h3l2.5-6 4 12 2.5-6H21"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <span class="brand-name">NETWATCH</span>
+                <span class="brand-sub">LIVE OPERATIONS CONSOLE</span>
+            </div>
+        </div>
+        <div class="topbar-right">
+            <span class="badge-tls">TLS · nginx</span>
+            <span id="conn-pill" class="conn-pill" role="status" aria-live="polite">
+                <span class="dot"></span><span id="conn-label">OFFLINE</span>
+            </span>
+            <div id="identity" class="identity hidden">
+                <span id="avatar" class="avatar">OP</span>
+                <span class="identity-meta">
+                    <strong id="user-name">operator</strong>
+                    <small id="user-role">OPERATOR</small>
+                </span>
+            </div>
+            <button id="disconnect-btn" class="btn btn-ghost hidden" type="button">Sign out</button>
+        </div>
+    </div>
+</header>
 
-    <section class="panel">
-        <form id="login-form" autocomplete="off">
-            <label>
-                Username
-                <input id="username" name="username" type="text" placeholder="operator or admin" required>
-            </label>
-            <label>
-                Password
-                <input id="password" name="password" type="password" placeholder="password" required>
-            </label>
-            <button id="login-button" type="submit">Log in &amp; connect</button>
-        </form>
-        <p id="status">Not connected.</p>
+<main class="shell">
+    <!-- Sign-in view -->
+    <section id="auth-section" class="auth-grid">
+        <div class="auth-intro">
+            <div class="eyebrow"><span class="eyebrow-line"></span>Real-time telemetry</div>
+            <h1>Every alert.<br><span class="accent">The instant it happens.</span></h1>
+            <p>Secure operator console for NetWatch. Sign in to open an authenticated WebSocket feed and monitor device status transitions, threshold alerts and command outcomes as they are published.</p>
+            <ul class="feature-list">
+                <li><span class="feature-icon">&#9673;</span><span>JWT-authenticated <code>wss://</code> handshake</span></li>
+                <li><span class="feature-icon">&#9889;</span><span>Sub-second push over a persistent connection</span></li>
+                <li><span class="feature-icon">&#128274;</span><span>TLS terminated at nginx · stateless service</span></li>
+            </ul>
+            <div class="endpoint-chip"><span class="live-dot"></span><span id="endpoint-preview">wss://localhost/ws/events?token=••••</span></div>
+        </div>
+
+        <div class="card auth-card">
+            <div class="card-head">
+                <h2>Operator sign in</h2>
+                <span class="lock-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                    </svg>
+                </span>
+            </div>
+            <p class="card-desc">Authenticate with an operator or administrator account to connect to the live event stream.</p>
+            <form id="login-form" autocomplete="off">
+                <div class="field">
+                    <label for="username">Username</label>
+                    <div class="input-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+                        <input id="username" name="username" type="text" placeholder="operator or admin" autocomplete="username" required>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="password">Password</label>
+                    <div class="input-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                        <input id="password" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <button id="login-button" class="btn btn-primary" type="submit">
+                    <span>Connect to live stream</span>
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+                </button>
+                <p id="auth-status" class="status-line" role="status" aria-live="polite">Not connected.</p>
+            </form>
+            <div class="form-foot">
+                <span>Accounts configured in <code>application.yml</code></span>
+                <span>JWT · HS256</span>
+            </div>
+        </div>
     </section>
 
-    <section class="panel">
-        <h2>Events <span id="event-count">(0)</span></h2>
-        <ul id="events">
-            <li class="empty">No events yet. New events appear here as they happen.</li>
-        </ul>
+    <!-- Live dashboard -->
+    <section id="dashboard" class="dashboard hidden">
+        <div class="dashboard-head">
+            <div>
+                <h1>Live event stream</h1>
+                <p id="feed-sub">Authenticated WebSocket connection</p>
+            </div>
+            <div class="feed-actions">
+                <button id="pause-btn" class="btn btn-ghost" type="button">Pause</button>
+                <button id="clear-btn" class="btn btn-ghost" type="button">Clear</button>
+                <button id="export-btn" class="btn btn-ghost" type="button">Export JSON</button>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi">
+                <div class="kpi-label">Total events</div>
+                <div id="kpi-total" class="kpi-value">0</div>
+                <div class="kpi-meta">Received this session</div>
+            </div>
+            <div class="kpi alerts">
+                <div class="kpi-label">Alerts raised</div>
+                <div id="kpi-alerts" class="kpi-value">0</div>
+                <div class="kpi-meta">CPU · memory · offline</div>
+            </div>
+            <div class="kpi status">
+                <div class="kpi-label">Status changes</div>
+                <div id="kpi-status" class="kpi-value">0</div>
+                <div class="kpi-meta">Device state transitions</div>
+            </div>
+            <div class="kpi commands">
+                <div class="kpi-label">Commands done</div>
+                <div id="kpi-commands" class="kpi-value">0</div>
+                <div class="kpi-meta">Reported by devices</div>
+            </div>
+        </div>
+
+        <div class="card feed-card">
+            <div class="toolbar">
+                <div id="filters" class="tabs" role="tablist" aria-label="Event type filter">
+                    <button class="tab active" data-filter="ALL" type="button">All <span id="cnt-all" class="count">0</span></button>
+                    <button class="tab" data-filter="ALERT_RAISED" type="button">Alerts <span id="cnt-alert" class="count">0</span></button>
+                    <button class="tab" data-filter="DEVICE_STATUS" type="button">Status <span id="cnt-status" class="count">0</span></button>
+                    <button class="tab" data-filter="COMMAND_DONE" type="button">Commands <span id="cnt-cmd" class="count">0</span></button>
+                </div>
+                <label class="search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input id="search" type="search" placeholder="Filter by device or text" aria-label="Filter events">
+                </label>
+            </div>
+            <div class="feed-scroll">
+                <ul id="events" class="events" aria-live="polite"></ul>
+                <div id="empty-state" class="empty-state">
+                    <div class="empty-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5-6 4 12 2.5-6H21"/></svg>
+                    </div>
+                    <h3 id="empty-title">Listening for events</h3>
+                    <p id="empty-desc">Alerts, device status changes and command results will appear here in real time.</p>
+                </div>
+            </div>
+            <div class="feed-foot">
+                <p id="feed-status" class="status-line" role="status" aria-live="polite">Live.</p>
+                <span id="uptime">Connected 00:00:00</span>
+            </div>
+        </div>
     </section>
 </main>
 
@@ -155,34 +699,206 @@
         var usernameInput = document.getElementById("username");
         var passwordInput = document.getElementById("password");
         var loginButton = document.getElementById("login-button");
-        var statusEl = document.getElementById("status");
+        var authStatus = document.getElementById("auth-status");
+        var feedStatus = document.getElementById("feed-status");
+        var connPill = document.getElementById("conn-pill");
+        var connLabel = document.getElementById("conn-label");
+        var identity = document.getElementById("identity");
+        var avatar = document.getElementById("avatar");
+        var userName = document.getElementById("user-name");
+        var userRole = document.getElementById("user-role");
+        var disconnectBtn = document.getElementById("disconnect-btn");
+        var authSection = document.getElementById("auth-section");
+        var dashboard = document.getElementById("dashboard");
         var eventsEl = document.getElementById("events");
-        var countEl = document.getElementById("event-count");
+        var emptyState = document.getElementById("empty-state");
+        var emptyTitle = document.getElementById("empty-title");
+        var emptyDesc = document.getElementById("empty-desc");
+        var searchInput = document.getElementById("search");
+        var filtersEl = document.getElementById("filters");
+        var pauseBtn = document.getElementById("pause-btn");
+        var clearBtn = document.getElementById("clear-btn");
+        var exportBtn = document.getElementById("export-btn");
+        var endpointPreview = document.getElementById("endpoint-preview");
 
+        var MAX_EVENTS = 500;
         var socket = null;
-        var eventCount = 0;
+        var allEvents = [];
+        var totalReceived = 0;
+        var filter = "ALL";
+        var paused = false;
+        var dirty = false;
+        var connectedAt = null;
+
+        endpointPreview.textContent = (window.location.protocol === "https:" ? "wss://" : "ws://") +
+            window.location.host + "/ws/events?token=••••";
+
+        function setConnection(label, kind) {
+            connLabel.textContent = label;
+            connPill.className = "conn-pill" + (kind ? " " + kind : "");
+        }
 
         function setStatus(message, kind) {
-            statusEl.textContent = message;
-            statusEl.className = kind || "";
+            [authStatus, feedStatus].forEach(function (el) {
+                el.textContent = message;
+                el.className = "status-line" + (kind ? " " + kind : "");
+            });
+        }
+
+        function showDashboard(user, role) {
+            authSection.classList.add("hidden");
+            dashboard.classList.remove("hidden");
+            identity.classList.remove("hidden");
+            disconnectBtn.classList.remove("hidden");
+            userName.textContent = user;
+            userRole.textContent = role;
+            avatar.textContent = (user || "OP").slice(0, 2).toUpperCase();
+            document.getElementById("feed-sub").textContent =
+                "Signed in as " + user + " (" + role + ") · pushed over WebSocket";
+        }
+
+        function showSignIn() {
+            dashboard.classList.add("hidden");
+            authSection.classList.remove("hidden");
+            identity.classList.add("hidden");
+            disconnectBtn.classList.add("hidden");
+            setConnection("OFFLINE", "");
+            setStatus("Not connected.", "");
+        }
+
+        function el(tag, className, text) {
+            var node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined && text !== null) node.textContent = String(text);
+            return node;
+        }
+
+        function formatTime(date) {
+            function pad(n, width) {
+                return String(n).padStart(width || 2, "0");
+            }
+            return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" +
+                pad(date.getSeconds()) + "." + pad(date.getMilliseconds(), 3);
+        }
+
+        function eventKind(type) {
+            if (type === "ALERT_RAISED") return "alert";
+            if (type === "DEVICE_STATUS") return "status";
+            if (type === "COMMAND_DONE") return "command";
+            return "other";
+        }
+
+        function buildDetail(entry, payload) {
+            var row = el("div", "event-detail");
+            var type = payload.type;
+            if (type === "ALERT_RAISED") {
+                row.appendChild(el("span", "detail-label", "Rule"));
+                row.appendChild(el("span", "detail-value", payload.rule || "—"));
+                var value = payload.value === undefined ? "—" : (payload.value === null ? "null" : payload.value);
+                row.appendChild(el("span", "arrow", "·"));
+                row.appendChild(el("span", "detail-label", "Value"));
+                row.appendChild(el("span", "detail-value", value));
+            } else if (type === "DEVICE_STATUS") {
+                row.appendChild(el("span", "pill " + String(payload.from || "").toLowerCase(), payload.from || "—"));
+                row.appendChild(el("span", "arrow", "→"));
+                row.appendChild(el("span", "pill " + String(payload.to || "").toLowerCase(), payload.to || "—"));
+            } else if (type === "COMMAND_DONE") {
+                row.appendChild(el("span", "detail-label", "Command"));
+                row.appendChild(el("span", "detail-value", "#" + (payload.commandId === undefined ? "?" : payload.commandId)));
+                row.appendChild(el("span", "arrow", "·"));
+                row.appendChild(el("span", "pill " + String(payload.status || "").toLowerCase(), payload.status || "—"));
+            } else {
+                row.appendChild(el("span", "detail-value", entry.text));
+            }
+            return row;
+        }
+
+        function buildEventNode(entry) {
+            var payload = entry.payload;
+            var kind = eventKind(payload && typeof payload === "object" ? payload.type : null);
+            var li = el("li", "event " + kind);
+            li.appendChild(el("div", "event-rail"));
+
+            var body = el("div", "event-body");
+            var top = el("div", "event-top");
+            top.appendChild(el("span", "type-badge", payload && typeof payload === "object" ? (payload.type || "EVENT") : "EVENT"));
+            if (payload && typeof payload === "object" && payload.deviceId) {
+                top.appendChild(el("span", "device-tag", payload.deviceId));
+            }
+            top.appendChild(el("span", "event-time", formatTime(entry.time)));
+            body.appendChild(top);
+
+            if (payload && typeof payload === "object") {
+                body.appendChild(buildDetail(entry, payload));
+            }
+            body.appendChild(el("div", "event-json", entry.text));
+            li.appendChild(body);
+            return li;
+        }
+
+        function updateCounters() {
+            var counts = { ALL: allEvents.length, ALERT_RAISED: 0, DEVICE_STATUS: 0, COMMAND_DONE: 0 };
+            allEvents.forEach(function (entry) {
+                var t = entry.payload && typeof entry.payload === "object" ? entry.payload.type : null;
+                if (counts[t] !== undefined) counts[t] += 1;
+            });
+            document.getElementById("kpi-total").textContent = totalReceived;
+            document.getElementById("kpi-alerts").textContent = counts.ALERT_RAISED;
+            document.getElementById("kpi-status").textContent = counts.DEVICE_STATUS;
+            document.getElementById("kpi-commands").textContent = counts.COMMAND_DONE;
+            document.getElementById("cnt-all").textContent = counts.ALL;
+            document.getElementById("cnt-alert").textContent = counts.ALERT_RAISED;
+            document.getElementById("cnt-status").textContent = counts.DEVICE_STATUS;
+            document.getElementById("cnt-cmd").textContent = counts.COMMAND_DONE;
+        }
+
+        function matchesFilter(entry) {
+            if (filter !== "ALL") {
+                var t = entry.payload && typeof entry.payload === "object" ? entry.payload.type : null;
+                if (t !== filter) return false;
+            }
+            var q = searchInput.value.trim().toLowerCase();
+            if (!q) return true;
+            return entry.text.toLowerCase().indexOf(q) !== -1;
+        }
+
+        function render() {
+            eventsEl.textContent = "";
+            var visible = allEvents.filter(matchesFilter);
+            var fragment = document.createDocumentFragment();
+            visible.forEach(function (entry) {
+                fragment.appendChild(buildEventNode(entry));
+            });
+            eventsEl.appendChild(fragment);
+
+            var isEmpty = visible.length === 0;
+            emptyState.classList.toggle("hidden", !isEmpty);
+            if (isEmpty) {
+                if (allEvents.length === 0) {
+                    emptyTitle.textContent = paused ? "Stream paused" : "Listening for events";
+                    emptyDesc.textContent = paused
+                        ? "Resume the stream to receive live events."
+                        : "Alerts, device status changes and command results will appear here in real time.";
+                } else {
+                    emptyTitle.textContent = "No matching events";
+                    emptyDesc.textContent = "Adjust the filter or clear the search to see more events.";
+                }
+            }
+            dirty = false;
         }
 
         function appendEvent(payload) {
-            if (eventCount === 0) {
-                eventsEl.textContent = "";
-            }
-            eventCount += 1;
-            countEl.textContent = "(" + eventCount + ")";
-
-            var item = document.createElement("li");
-            var time = document.createElement("span");
-            time.className = "time";
-            time.textContent = new Date().toLocaleTimeString();
-            item.appendChild(time);
-
             var text = typeof payload === "string" ? payload : JSON.stringify(payload);
-            item.appendChild(document.createTextNode(text));
-            eventsEl.insertBefore(item, eventsEl.firstChild);
+            var entry = { time: new Date(), payload: payload, text: text };
+            allEvents.unshift(entry);
+            if (allEvents.length > MAX_EVENTS) allEvents.length = MAX_EVENTS;
+            totalReceived += 1;
+            updateCounters();
+            if (!paused) render();
+            else {
+                dirty = true;
+                setStatus("Paused · " + totalReceived + " events buffered", "busy");
+            }
         }
 
         function closeSocket() {
@@ -192,44 +908,43 @@
                 old.onclose = null;
                 old.onmessage = null;
                 old.onerror = null;
-                try {
-                    old.close();
-                } catch (ignored) {
-                    // Already closed.
-                }
+                try { old.close(); } catch (ignored) { /* Already closed. */ }
             }
         }
 
-        function connect(token, role) {
+        function connect(token, user, role) {
             closeSocket();
             var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
             var url = scheme + window.location.host + "/ws/events?token=" + encodeURIComponent(token);
             var ws = new WebSocket(url);
             socket = ws;
-            setStatus("Connecting to " + scheme + window.location.host + "/ws/events ...", "");
+            connectedAt = new Date();
+            setConnection("CONNECTING", "connecting");
+            setStatus("Opening secure WebSocket to " + window.location.host + " …", "busy");
+            showDashboard(user, role);
 
             ws.onopen = function () {
-                setStatus("Connected as " + role + " (" + usernameInput.value.trim() + ").", "connected");
+                if (socket !== ws) return;
+                setConnection("LIVE", "live");
+                setStatus("Connected as " + role + " (" + user + ") · receiving live events.", "connected");
+                if (dirty) render();
             };
             ws.onmessage = function (event) {
+                if (socket !== ws) return;
                 var payload = event.data;
-                try {
-                    payload = JSON.parse(event.data);
-                } catch (ignored) {
-                    // Show non-JSON frames as text rather than dropping them.
-                }
+                try { payload = JSON.parse(event.data); } catch (ignored) { /* Show non-JSON frames as text. */ }
                 appendEvent(payload);
             };
             ws.onerror = function () {
-                if (socket === ws) {
-                    setStatus("WebSocket error. Check the token, or that nginx and the service are running.", "error");
-                }
+                if (socket !== ws) return;
+                setConnection("ERROR", "error");
+                setStatus("WebSocket error. Check the token, or that nginx and the service are running.", "error");
             };
             ws.onclose = function (event) {
-                if (socket === ws) {
-                    socket = null;
-                    setStatus("Disconnected (code " + event.code + "). Log in again to reconnect.", "error");
-                }
+                if (socket !== ws) return;
+                socket = null;
+                setConnection("DISCONNECTED", "error");
+                setStatus("Disconnected (code " + event.code + "). Sign out and log in again to reconnect.", "error");
             };
         }
 
@@ -244,21 +959,18 @@
 
             closeSocket();
             loginButton.disabled = true;
-            setStatus("Logging in ...", "");
+            setConnection("CONNECTING", "connecting");
+            setStatus("Authenticating with NetWatch …", "busy");
 
             fetch("/api/auth/login", {
                 method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({username: username, password: password})
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: username, password: password })
             })
                 .then(function (response) {
                     return response.text().then(function (text) {
                         var body = null;
-                        try {
-                            body = text ? JSON.parse(text) : null;
-                        } catch (ignored) {
-                            body = null;
-                        }
+                        try { body = text ? JSON.parse(text) : null; } catch (ignored) { body = null; }
                         if (!response.ok) {
                             var message = body && body.message ? body.message : ("Login failed (HTTP " + response.status + ")");
                             throw new Error(message);
@@ -267,13 +979,12 @@
                     });
                 })
                 .then(function (body) {
-                    if (!body || !body.token) {
-                        throw new Error("Login response did not include a token");
-                    }
+                    if (!body || !body.token) throw new Error("Login response did not include a token");
                     passwordInput.value = "";
-                    connect(body.token, body.role || "OPERATOR");
+                    connect(body.token, username, body.role || "OPERATOR");
                 })
                 .catch(function (error) {
+                    setConnection("OFFLINE", "");
                     setStatus(error && error.message ? error.message : "Login failed", "error");
                 })
                 .finally(function () {
@@ -281,7 +992,78 @@
                 });
         });
 
+        disconnectBtn.addEventListener("click", function () {
+            closeSocket();
+            allEvents = [];
+            totalReceived = 0;
+            connectedAt = null;
+            paused = false;
+            pauseBtn.textContent = "Pause";
+            pauseBtn.classList.remove("active");
+            updateCounters();
+            render();
+            showSignIn();
+        });
+
+        filtersEl.addEventListener("click", function (event) {
+            var btn = event.target.closest("button[data-filter]");
+            if (!btn) return;
+            filter = btn.getAttribute("data-filter");
+            Array.prototype.forEach.call(filtersEl.querySelectorAll(".tab"), function (tab) {
+                tab.classList.toggle("active", tab === btn);
+            });
+            render();
+        });
+
+        searchInput.addEventListener("input", render);
+
+        pauseBtn.addEventListener("click", function () {
+            paused = !paused;
+            pauseBtn.textContent = paused ? "Resume" : "Pause";
+            pauseBtn.classList.toggle("active", paused);
+            if (paused) {
+                setStatus("Stream paused · incoming events are buffered.", "busy");
+            } else if (socket) {
+                setStatus("Live · " + totalReceived + " events received.", "connected");
+                render();
+            } else {
+                setStatus("Disconnected. Sign out and log in again to reconnect.", "error");
+                render();
+            }
+        });
+
+        clearBtn.addEventListener("click", function () {
+            allEvents = [];
+            totalReceived = 0;
+            updateCounters();
+            render();
+        });
+
+        exportBtn.addEventListener("click", function () {
+            var blob = new Blob([JSON.stringify(allEvents.slice().reverse().map(function (e) { return e.payload; }), null, 2)],
+                { type: "application/json" });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement("a");
+            link.href = url;
+            link.download = "netwatch-events.json";
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+        });
+
+        setInterval(function () {
+            if (!connectedAt || !socket) return;
+            var sec = Math.floor((Date.now() - connectedAt.getTime()) / 1000);
+            var h = String(Math.floor(sec / 3600)).padStart(2, "0");
+            var m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+            var s = String(sec % 60).padStart(2, "0");
+            document.getElementById("uptime").textContent = "Connected " + h + ":" + m + ":" + s;
+        }, 1000);
+
         window.addEventListener("beforeunload", closeSocket);
+        updateCounters();
+        render();
     })();
 </script>
 </body>

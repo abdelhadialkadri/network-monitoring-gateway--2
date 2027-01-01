@@ -79,7 +79,7 @@ Both monitoring-service nodes must run from the **same working directory** so th
 3. **nginx**: run with `nginx/` as its prefix so `certs/`, `logs/`, `temp/` and `../live/` resolve correctly:
 
    ```bat
-   C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe -p C:/Users/LOQ/Desktop/netwatch/nginx/ -c nginx.conf
+   C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe -p nginx/ -c nginx.conf
    ```
 
    (Use whichever `nginx.exe` is installed; the Laragon Windows build is the one used here.)
@@ -89,6 +89,87 @@ Both monitoring-service nodes must run from the **same working directory** so th
 If port 443 is unavailable on the machine, change `listen 443 ssl;` to `listen 8443 ssl;` and
 change the port-80 redirect to `https://$host:8443$request_uri`; then use `https://localhost:8443`
 everywhere (simulator URL, live page, curl).
+
+### Fresh start (clean rerun after a demo)
+
+A full reset means: stop all running processes, delete the shared H2 file database, then restart
+node A, node B and nginx in that order. Use **PowerShell** syntax (not CMD): `rmdir /s /q` and
+`start "name" ...` are CMD commands and fail in PowerShell.
+
+```powershell
+$root = "C:\Users\LOQ\Desktop\network-monitoring-gateway--2"   # adjust to your checkout
+
+# 1) Stop nginx
+& "C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe" -p "$root/nginx/" -c nginx.conf -s quit
+
+# 2) Stop any running node A / node B (8081, 8082).
+#    Use taskkill if Stop-Process reports "Access is denied" (different/elevated process owner).
+foreach ($port in 8081,8082) {
+  Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+    ForEach-Object { taskkill /PID $_.OwningProcess /T /F }
+}
+
+# 3) Delete the H2 database so NODE-001.. are free again (DEVICE, MEASUREMENT, ALERT).
+#    Users (operator/admin) live in application.yml and are NOT affected.
+Remove-Item "$root\monitoring-service\data" -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+> If `mvnw.cmd clean package` fails with *"The process cannot access the file ... jar"*, an
+> older node is still running — do step 2 first, then rebuild.
+
+Start in **three separate terminals** (node A before node B; both from the same
+`monitoring-service/` directory so they share `./data/netwatch`):
+
+```powershell
+# Terminal 1 — node A (8081)
+cd "$root\monitoring-service"
+java -jar .\target\monitoring-service-0.0.1-SNAPSHOT.jar
+```
+
+```powershell
+# Terminal 2 — node B (8082)
+cd "$root\monitoring-service"
+java -jar .\target\monitoring-service-0.0.1-SNAPSHOT.jar --server.port=8082
+```
+
+```powershell
+# Terminal 3 — nginx, then verify
+cd $root
+& "C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe" -p nginx/ -c nginx.conf
+curl.exe -k https://localhost/actuator/health      # expect {"status":"UP"}
+```
+
+Now open `https://localhost/live/` (accept the self-signed certificate warning), log in with
+`admin` / `admin123` (or `operator` / `operator123`), and start the simulator from
+`device-simulator/`:
+
+```powershell
+java -jar target\device-simulator-0.0.1-SNAPSHOT.jar 10 1 https://localhost 50   # quick demo
+java -jar target\device-simulator-0.0.1-SNAPSHOT.jar 200 1 https://localhost 60  # NFR-05 load
+```
+
+To stop everything after the demo, run steps 1 and 2 above again.
+
+**Rerun the simulator without wiping the whole DB:** the simulator always uses `NODE-001`,
+`NODE-002`, ... and registration returns `409` when those IDs already exist. Instead of deleting
+`data/`, remove only those specific devices via the admin API (this also deletes their
+measurements and alerts and leaves other devices/alerts untouched):
+
+```powershell
+[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+$base  = "https://localhost"
+$count = 10
+$admin = Invoke-RestMethod -Method Post -Uri "$base/api/auth/login" `
+  -ContentType "application/json" -Body '{"username":"admin","password":"admin123"}'
+$headers = @{ Authorization = "Bearer $($admin.token)" }
+1..$count | ForEach-Object {
+  $id = "NODE-{0:D3}" -f $_
+  try {
+    Invoke-RestMethod -Method Delete -Uri "$base/api/devices/$id" -Headers $headers -ErrorAction Stop | Out-Null
+    Write-Host "removed $id"
+  } catch { }   # 404 = device did not exist
+}
+```
 
 ### What the configuration does
 
