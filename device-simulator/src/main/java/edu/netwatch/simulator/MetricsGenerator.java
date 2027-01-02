@@ -5,15 +5,16 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Generates random metrics for one simulated device.
- * CPU/memory are usually normal (5..80%) with a small chance of a spike above 90% so alerts occur,
- * and cumulative byte counters only increase until {@link #restart()}.
+ * CPU/memory are usually normal (5..80%) with a small chance (0.5% per metric) of a spike above
+ * 90% so alerts still occur without flooding the live feed, and cumulative byte counters only
+ * increase until {@link #restart()}.
  */
 public final class MetricsGenerator {
 
     public record Sample(double cpuPercent, double memoryPercent, long bytesReceived, long bytesSent, String measuredAt) {
     }
 
-    private static final double SPIKE_PROBABILITY = 0.02;
+    private static final double SPIKE_PROBABILITY = 0.005;
 
     private long bytesReceived;
     private long bytesSent;

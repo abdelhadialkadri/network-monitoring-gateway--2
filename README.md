@@ -453,7 +453,14 @@ For `DEVICE_OFFLINE`, `value` is `null` but the key is still present. There is n
 
 Open **https://localhost/live/** (accept the self-signed certificate), log in with an operator or
 admin account, and the page opens `wss://localhost/ws/events?token=<jwt>` and prepends every event
-in real time. With the simulator running, events appear without refreshing the page.
+in real time. With the simulator running, events appear without refreshing the page. Because the
+WebSocket carries only events (not raw samples), the page also shows a **Latest device usage** table
+polled every 3 s from `GET /api/devices/{id}` (first 10 devices) so ordinary 5–80% CPU/memory
+measurements are visible alongside the alert feed; an **ADMIN ONLY** command panel lets an admin
+dispatch `GET_STATUS` / `RESTART_SIMULATION` directly from the page.
+
+`MetricsGenerator` emits normal 5–80% values with a 0.5% chance per metric of a >90% spike
+(≈1% of samples trigger an alert), so alerts remain demonstrable without dominating the feed.
 
 Tradeoffs and limitations:
 
@@ -820,3 +827,47 @@ mvnw.cmd clean package
 - `device-simulator`: **18 tests run, 0 failures, 0 errors, 0 skipped** — `BUILD SUCCESS`.
 - Total: **66 automated tests**, all passing. The build must not be run while node/simulator
   processes are still running and holding `target/` jars or ports; stop them first.
+
+  restart the simulation : 
+- Step 0 — stop old run + clean DB (Terminal tab 1, project root)
+  If you started nodes with IntelliJ’s Run/Debug button before, click the red Stop square for them first.
+
+cd C:\Users\LOQ\Desktop\network-monitoring-gateway--2
+
+# stop nginx
+C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe -p nginx/ -c nginx.conf -s quit
+
+# stop node A/B if still running
+foreach ($port in 8081,8082) {
+Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+ForEach-Object { taskkill /PID $_.OwningProcess /T /F }
+}
+
+# fresh DB (removes devices/measurements/alerts; operator/admin are unchanged)
+Remove-Item .\monitoring-service\data -Recurse -Force -ErrorAction SilentlyContinue
+Step 1 — start node A (open a new Terminal tab with +)
+cd C:\Users\LOQ\Desktop\network-monitoring-gateway--2\monitoring-service
+java -jar .\target\monitoring-service-0.0.1-SNAPSHOT.jar
+Leave this tab running. Wait for Started NetWatchApplication.
+
+Step 2 — start node B (another new Terminal tab)
+cd C:\Users\LOQ\Desktop\network-monitoring-gateway--2\monitoring-service
+java -jar .\target\monitoring-service-0.0.1-SNAPSHOT.jar --server.port=8082
+Leave this tab running. Wait for Started ....
+
+Step 3 — start nginx (another tab, project root)
+cd C:\Users\LOQ\Desktop\network-monitoring-gateway--2
+C:\laragon\bin\nginx\nginx-1.27.3\nginx.exe -p nginx/ -c nginx.conf
+curl.exe -k https://localhost/actuator/health
+Should return {"status":"UP"}.
+
+Step 4 — run
+Open https://localhost/live/ in browser → log in admin / admin123.
+Simulator (another tab):
+cd C:\Users\LOQ\Desktop\network-monitoring-gateway--2\device-simulator
+java -jar target\device-simulator-0.0.1-SNAPSHOT.jar 10 1 https://localhost 50
+                                                      |  | |               |
+                                                      |  | |               +-- duration: 50 seconds (then stop)
+                                                      |  | +------------------ base URL: send requests to https://localhost (nginx)
+                                                      |  +-------------------- rate: 1 measurement per second, per device
+                                                      +----------------------- devices: 10 simulated devices

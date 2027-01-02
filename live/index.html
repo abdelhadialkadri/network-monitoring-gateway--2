@@ -367,6 +367,36 @@
         .kpi.status { --kpi-accent: var(--amber); }
         .kpi.commands { --kpi-accent: var(--violet); }
 
+        /* ---------- Live device usage ---------- */
+        .usage-card { padding: 16px 20px; margin-bottom: 18px; }
+        .usage-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 10px;
+        }
+        .usage-head h2 { margin: 0; font-size: 14px; font-weight: 750; }
+        .usage-note { margin: 0; font-size: 11px; color: var(--dim); }
+        .usage-scroll { overflow-x: auto; }
+        .usage-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .usage-table th {
+            text-align: left; font-size: 10px; font-weight: 800; letter-spacing: 0.12em;
+            text-transform: uppercase; color: var(--dim); padding: 6px 8px;
+            border-bottom: 1px solid var(--line); white-space: nowrap;
+        }
+        .usage-table td {
+            padding: 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.07);
+            font-family: var(--mono); font-size: 12px; white-space: nowrap;
+        }
+        .usage-table tr:last-child td { border-bottom: 0; }
+        .usage-bar { display: inline-flex; align-items: center; gap: 9px; }
+        .usage-meter {
+            width: 64px; height: 6px; border-radius: 999px;
+            background: rgba(148, 163, 184, 0.14); overflow: hidden;
+        }
+        .usage-meter span { display: block; height: 100%; border-radius: 999px; background: var(--green); }
+        .usage-meter.high span { background: var(--rose); }
+        .usage-high { color: #fda4af; font-weight: 700; }
+        .usage-empty { color: var(--dim); font-family: var(--sans); }
+
         /* ---------- Admin command panel ---------- */
         .admin-card { padding: 16px 20px; margin-bottom: 18px; }
         .admin-head {
@@ -577,6 +607,7 @@
             .kpi-value { font-size: 24px; }
             .admin-card { padding: 16px; }
             .admin-form { grid-template-columns: 1fr; }
+            .usage-card { padding: 16px; }
             .event { padding-right: 14px; }
             .event-time { margin-left: 0; width: 100%; }
         }
@@ -706,6 +737,20 @@
             </div>
         </div>
 
+        <!-- Live latest measurements (polled from the operator API) -->
+        <div class="card usage-card">
+            <div class="usage-head">
+                <h2>Latest device usage</h2>
+                <p class="usage-note">Polled every 3 s from <code>GET /api/devices/{id}</code> · normal samples are stored in H2, not pushed as WS events</p>
+            </div>
+            <div class="usage-scroll">
+                <table class="usage-table">
+                    <thead><tr><th>Device</th><th>Status</th><th>CPU</th><th>Memory</th></tr></thead>
+                    <tbody id="usage-rows"><tr><td colspan="4" class="usage-empty">Sign in to see live device usage.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Admin-only command dispatch -->
         <div id="admin-panel" class="card admin-card hidden">
             <div class="admin-head">
@@ -795,11 +840,15 @@
         var cmdTypeSelect = document.getElementById("cmd-type");
         var cmdSubmit = document.getElementById("cmd-submit");
         var cmdStatus = document.getElementById("cmd-status");
+        var usageRows = document.getElementById("usage-rows");
 
         var MAX_EVENTS = 500;
+        var USAGE_LIMIT = 10;
         var socket = null;
         var authToken = "";
         var currentRole = "OPERATOR";
+        var usageTimer = null;
+        var usageBusy = false;
         var allEvents = [];
         var totalReceived = 0;
         var filter = "ALL";
@@ -842,6 +891,7 @@
         }
 
         function showSignIn() {
+            stopUsagePolling();
             dashboard.classList.add("hidden");
             authSection.classList.remove("hidden");
             identity.classList.add("hidden");
@@ -850,6 +900,7 @@
             authToken = "";
             currentRole = "OPERATOR";
             setCmdStatus("Ready.", "");
+            usageEmptyRow("Sign in to see live device usage.");
             setConnection("OFFLINE", "");
             setStatus("Not connected.", "");
         }
@@ -989,7 +1040,104 @@
             }
         }
 
+        function usageEmptyRow(message) {
+            var tr = el("tr");
+            var td = el("td", "usage-empty", message);
+            td.colSpan = 4;
+            tr.appendChild(td);
+            usageRows.textContent = "";
+            usageRows.appendChild(tr);
+        }
+
+        function stopUsagePolling() {
+            if (usageTimer !== null) {
+                clearInterval(usageTimer);
+                usageTimer = null;
+            }
+            usageBusy = false;
+        }
+
+        function apiGet(path) {
+            return fetch(path, { headers: { "Authorization": "Bearer " + authToken } })
+                .then(function (response) {
+                    return response.text().then(function (text) {
+                        var body = null;
+                        try { body = text ? JSON.parse(text) : null; } catch (ignored) { body = null; }
+                        if (!response.ok) {
+                            throw new Error((body && body.message) || ("HTTP " + response.status));
+                        }
+                        return body;
+                    });
+                });
+        }
+
+        function usageValueCell(value) {
+            var td = el("td");
+            var num = Number(value);
+            var valid = value !== null && value !== undefined && isFinite(num);
+            if (!valid) {
+                td.appendChild(el("span", "usage-empty", "—"));
+                return td;
+            }
+            var high = num > 90;
+            var wrap = el("span", "usage-bar");
+            wrap.appendChild(el("span", high ? "usage-high" : "", num.toFixed(1) + "%"));
+            var meter = el("span", "usage-meter" + (high ? " high" : ""));
+            var fill = el("span");
+            fill.style.width = Math.max(0, Math.min(100, num)) + "%";
+            meter.appendChild(fill);
+            wrap.appendChild(meter);
+            td.appendChild(wrap);
+            return td;
+        }
+
+        function refreshUsage(ids) {
+            if (usageBusy || !authToken) return;
+            usageBusy = true;
+            Promise.all(ids.map(function (id) {
+                return apiGet("/api/devices/" + encodeURIComponent(id))
+                    .catch(function () { return null; });
+            })).then(function (details) {
+                usageRows.textContent = "";
+                var rendered = 0;
+                details.forEach(function (d) {
+                    if (!d || !d.id) return;
+                    var tr = el("tr");
+                    tr.appendChild(el("td", "", d.id));
+                    var statusTd = el("td");
+                    statusTd.appendChild(el("span", "pill " + String(d.status || "").toLowerCase(), d.status || "—"));
+                    tr.appendChild(statusTd);
+                    var latest = d.latestMeasurement || {};
+                    tr.appendChild(usageValueCell(latest.cpuPercent));
+                    tr.appendChild(usageValueCell(latest.memoryPercent));
+                    usageRows.appendChild(tr);
+                    rendered += 1;
+                });
+                if (rendered === 0) usageEmptyRow("No registered devices yet.");
+            }).finally(function () {
+                usageBusy = false;
+            });
+        }
+
+        function startUsagePolling() {
+            stopUsagePolling();
+            if (!authToken) return;
+            apiGet("/api/devices").then(function (list) {
+                if (!authToken || !Array.isArray(list)) return;
+                var ids = list.map(function (d) { return d.id; })
+                    .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); })
+                    .slice(0, USAGE_LIMIT);
+                if (ids.length === 0) {
+                    usageEmptyRow("No registered devices yet.");
+                    return;
+                }
+                refreshUsage(ids);
+                usageTimer = setInterval(function () { refreshUsage(ids); }, 3000);
+            }).catch(function () { /* Keep the event feed working if polling fails. */ });
+        }
+
         function closeSocket() {
+            stopUsagePolling();
             if (socket !== null) {
                 var old = socket;
                 socket = null;
@@ -1010,6 +1158,7 @@
             setConnection("CONNECTING", "connecting");
             setStatus("Opening secure WebSocket to " + window.location.host + " …", "busy");
             showDashboard(user, role);
+            startUsagePolling();
 
             ws.onopen = function () {
                 if (socket !== ws) return;
