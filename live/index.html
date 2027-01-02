@@ -367,6 +367,50 @@
         .kpi.status { --kpi-accent: var(--amber); }
         .kpi.commands { --kpi-accent: var(--violet); }
 
+        /* ---------- Admin command panel ---------- */
+        .admin-card { padding: 16px 20px; margin-bottom: 18px; }
+        .admin-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+        }
+        .admin-head h2 {
+            margin: 0; font-size: 14px; font-weight: 750;
+            display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+        }
+        .admin-tag {
+            font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+            color: #fde68a; background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            padding: 2px 7px; border-radius: 5px;
+        }
+        .admin-hint { margin: 0; font-size: 11px; color: var(--dim); }
+        .admin-form {
+            display: grid;
+            grid-template-columns: minmax(140px, 1fr) minmax(160px, 1fr) auto;
+            gap: 10px; align-items: end;
+        }
+        .admin-form .field { margin: 0; }
+        select {
+            width: 100%;
+            background: #0a1120;
+            border: 1px solid var(--line-strong);
+            border-radius: 9px;
+            color: var(--text);
+            padding: 11px 13px;
+            font-family: var(--mono);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        select:focus { border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12); }
+        .btn-admin {
+            background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+            color: #fff;
+            box-shadow: 0 8px 22px rgba(124, 58, 237, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        }
+        .btn-admin:hover:not(:disabled) { background: linear-gradient(180deg, #a78bfa, #7c3aed); }
+        .admin-status { margin-top: 12px; }
+
         /* ---------- Feed ---------- */
         .feed-card { overflow: hidden; }
         .feed-head {
@@ -531,6 +575,8 @@
             .auth-card { padding: 20px; }
             .kpi-grid { gap: 10px; }
             .kpi-value { font-size: 24px; }
+            .admin-card { padding: 16px; }
+            .admin-form { grid-template-columns: 1fr; }
             .event { padding-right: 14px; }
             .event-time { margin-left: 0; width: 100%; }
         }
@@ -660,6 +706,29 @@
             </div>
         </div>
 
+        <!-- Admin-only command dispatch -->
+        <div id="admin-panel" class="card admin-card hidden">
+            <div class="admin-head">
+                <h2>Dispatch device command <span class="admin-tag">ADMIN ONLY</span></h2>
+                <p class="admin-hint">The device polls within 2 s; COMMAND_DONE appears in the live feed when it reports back.</p>
+            </div>
+            <form id="command-form" class="admin-form">
+                <div class="field">
+                    <label for="cmd-device">Device ID</label>
+                    <input id="cmd-device" name="deviceId" type="text" placeholder="NODE-001" required>
+                </div>
+                <div class="field">
+                    <label for="cmd-type">Command</label>
+                    <select id="cmd-type" name="command">
+                        <option value="GET_STATUS">GET_STATUS</option>
+                        <option value="RESTART_SIMULATION">RESTART_SIMULATION</option>
+                    </select>
+                </div>
+                <button id="cmd-submit" class="btn btn-admin" type="submit">Send command</button>
+            </form>
+            <p id="cmd-status" class="status-line admin-status" role="status" aria-live="polite">Ready.</p>
+        </div>
+
         <div class="card feed-card">
             <div class="toolbar">
                 <div id="filters" class="tabs" role="tablist" aria-label="Event type filter">
@@ -720,9 +789,17 @@
         var clearBtn = document.getElementById("clear-btn");
         var exportBtn = document.getElementById("export-btn");
         var endpointPreview = document.getElementById("endpoint-preview");
+        var adminPanel = document.getElementById("admin-panel");
+        var commandForm = document.getElementById("command-form");
+        var cmdDeviceInput = document.getElementById("cmd-device");
+        var cmdTypeSelect = document.getElementById("cmd-type");
+        var cmdSubmit = document.getElementById("cmd-submit");
+        var cmdStatus = document.getElementById("cmd-status");
 
         var MAX_EVENTS = 500;
         var socket = null;
+        var authToken = "";
+        var currentRole = "OPERATOR";
         var allEvents = [];
         var totalReceived = 0;
         var filter = "ALL";
@@ -745,11 +822,18 @@
             });
         }
 
+        function setCmdStatus(message, kind) {
+            cmdStatus.textContent = message;
+            cmdStatus.className = "status-line admin-status" + (kind ? " " + kind : "");
+        }
+
         function showDashboard(user, role) {
             authSection.classList.add("hidden");
             dashboard.classList.remove("hidden");
             identity.classList.remove("hidden");
             disconnectBtn.classList.remove("hidden");
+            currentRole = role;
+            adminPanel.classList.toggle("hidden", role !== "ADMIN");
             userName.textContent = user;
             userRole.textContent = role;
             avatar.textContent = (user || "OP").slice(0, 2).toUpperCase();
@@ -762,6 +846,10 @@
             authSection.classList.remove("hidden");
             identity.classList.add("hidden");
             disconnectBtn.classList.add("hidden");
+            adminPanel.classList.add("hidden");
+            authToken = "";
+            currentRole = "OPERATOR";
+            setCmdStatus("Ready.", "");
             setConnection("OFFLINE", "");
             setStatus("Not connected.", "");
         }
@@ -981,6 +1069,7 @@
                 .then(function (body) {
                     if (!body || !body.token) throw new Error("Login response did not include a token");
                     passwordInput.value = "";
+                    authToken = body.token;
                     connect(body.token, username, body.role || "OPERATOR");
                 })
                 .catch(function (error) {
@@ -989,6 +1078,57 @@
                 })
                 .finally(function () {
                     loginButton.disabled = false;
+                });
+        });
+
+        commandForm.addEventListener("submit", function (event) {
+            event.preventDefault();
+            if (currentRole !== "ADMIN" || !authToken) {
+                setCmdStatus("Admin role required.", "error");
+                return;
+            }
+            var deviceId = cmdDeviceInput.value.trim();
+            if (!deviceId) {
+                setCmdStatus("Enter a device ID.", "error");
+                return;
+            }
+            var command = cmdTypeSelect.value;
+            cmdSubmit.disabled = true;
+            setCmdStatus("Sending " + command + " to " + deviceId + " …", "busy");
+
+            fetch("/api/devices/" + encodeURIComponent(deviceId) + "/commands", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + authToken
+                },
+                body: JSON.stringify({ command: command })
+            })
+                .then(function (response) {
+                    return response.text().then(function (text) {
+                        var body = null;
+                        try { body = text ? JSON.parse(text) : null; } catch (ignored) { body = null; }
+                        return { status: response.status, ok: response.ok, body: body };
+                    });
+                })
+                .then(function (res) {
+                    if (!res.ok) {
+                        var message = res.body && res.body.message
+                            ? res.body.message : ("HTTP " + res.status);
+                        setCmdStatus(command + " → " + res.status + ": " + message, "error");
+                        return;
+                    }
+                    var id = res.body && res.body.commandId !== undefined
+                        ? " #" + res.body.commandId : "";
+                    setCmdStatus("Accepted (202): " + command + id +
+                        " PENDING · waiting for the device to report back.", "connected");
+                })
+                .catch(function (error) {
+                    setCmdStatus("Request failed: " +
+                        (error && error.message ? error.message : "network error"), "error");
+                })
+                .finally(function () {
+                    cmdSubmit.disabled = false;
                 });
         });
 
