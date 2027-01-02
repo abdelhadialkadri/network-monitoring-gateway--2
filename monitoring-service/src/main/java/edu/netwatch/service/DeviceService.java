@@ -76,7 +76,14 @@ public class DeviceService {
         try {
             deviceRepository.saveAndFlush(device);
         } catch (DataIntegrityViolationException ex) {
-            throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
+            Throwable root = ex.getMostSpecificCause();
+            String detail = root != null && root.getMessage() != null ? root.getMessage() : ex.getMessage();
+            if (detail != null && (detail.toLowerCase(Locale.ROOT).contains("unique")
+                    || detail.toLowerCase(Locale.ROOT).contains("primary key")
+                    || detail.toLowerCase(Locale.ROOT).contains("duplicate"))) {
+                throw new ApiExceptions.ConflictException("Device already exists: " + deviceId);
+            }
+            throw new IllegalArgumentException("Failed to persist device " + deviceId + ": " + detail, ex);
         }
 
         return new DeviceDtos.RegisterResponse(deviceId, rawApiKey);
