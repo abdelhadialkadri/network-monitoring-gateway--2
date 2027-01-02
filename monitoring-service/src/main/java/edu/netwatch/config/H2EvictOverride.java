@@ -8,7 +8,7 @@ public class H2EvictOverride implements SQLExceptionOverride {
     public Override adjudicate(SQLException e) {
         int code = e.getErrorCode();
         return code == 90121 || code == 90067 || code == 90098
-                ? Override.MUST_EVICT
-                : Override.CONTINUE_EVICT;
+                ? Override.MUST_EVICT //قلعنا الاتصال
+                : Override.CONTINUE_EVICT;//كمل شغلك
     }
 }
